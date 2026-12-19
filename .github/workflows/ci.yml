@@ -21,8 +21,10 @@ jobs:
       - name: Install package and dev tools
         run: |
           python -m pip install -e ".[dev]"
-          python -m pip install --upgrade fastapi
-          python -c "import sqlalchemy; import pydantic; import httpx; print('deps ok')"
+          python -m pip install --upgrade fastapi sqlalchemy pydantic httpx starlette python-multipart
+
+      - name: Verify install
+        run: python -c "import application; print('app ok (ID 101 in ares)');"
 
       - name: Run tests
         run: python -m pytest -q
