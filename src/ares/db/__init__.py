@@ -10,6 +10,11 @@ mapper = registry()
 metadata = MetaData()
 
 
+async def create_all() -> None:
+    """Create all tables - async version for database imports."""
+    metadata.create_all()
+
+
 # Scans table
 scans_table = Table(
     "scans",

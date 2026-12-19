@@ -1,0 +1,110 @@
+_format_version: "3.0"
+
+services:
+  - name: scanner-service
+    url: http://scanner-service:8000
+    routes:
+      - name: scanner-routes
+        paths:
+          - /api/v1/scanner
+        strip_path: true
+
+  - name: analysis-service
+    url: http://analysis-service:8000
+    routes:
+      - name: analysis-routes
+        paths:
+          - /api/v1/analysis
+        strip_path: true
+
+  - name: sbom-service
+    url: http://sbom-service:8000
+    routes:
+      - name: sbom-routes
+        paths:
+          - /api/v1/sbom
+        strip_path: true
+
+  - name: policy-service
+    url: http://policy-service:8000
+    routes:
+      - name: policy-routes
+        paths:
+          - /api/v1/policy
+        strip_path: true
+
+  - name: notification-service
+    url: http://notification-service:8000
+    routes:
+      - name: notification-routes
+        paths:
+          - /api/v1/notification
+        strip_path: true
+
+  - name: report-service
+    url: http://report-service:8000
+    routes:
+      - name: report-routes
+        paths:
+          - /api/v1/report
+        strip_path: true
+
+  - name: attack-graph-service
+    url: http://attack-graph-service:8000
+    routes:
+      - name: attack-graph-routes
+        paths:
+          - /api/v1/attack-graph
+        strip_path: true
+
+  - name: user-service
+    url: http://user-service:8000
+    routes:
+      - name: user-routes
+        paths:
+          - /api/v1/user
+        strip_path: true
+
+  - name: vuln-management-service
+    url: http://vuln-management-service:8000
+    routes:
+      - name: vuln-management-routes
+        paths:
+          - /api/v1/vuln-management
+        strip_path: true
+
+  - name: ai-service
+    url: http://ai-service:8000
+    routes:
+      - name: ai-routes
+        paths:
+          - /api/v1/ai
+        strip_path: true
+
+plugins:
+  - name: rate-limiting
+    config:
+      minute: 100
+      policy: local
+  - name: cors
+    config:
+      origins:
+        - "*"
+      methods:
+        - GET
+        - POST
+        - PUT
+        - DELETE
+        - OPTIONS
+      headers:
+        - Accept
+        - Accept-Version
+        - Content-Length
+        - Content-MD5
+        - Content-Type
+        - Date
+        - Authorization
+  - name: jwt
+    config:
+      claims_to_verify:
+        - exp

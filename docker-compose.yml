@@ -1,0 +1,259 @@
+version: '3.8'
+
+services:
+  # API Gateway
+  api-gateway:
+    build: ./services/api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - KONG_DATABASE=postgres
+      - KONG_PG_HOST=postgres
+      - KONG_PG_USER=ares
+      - KONG_PG_PASSWORD=ares_password
+    depends_on:
+      - postgres
+    networks:
+      - ares-network
+
+  # Scanner Service
+  scanner-service:
+    build: ./services/scanner
+    environment:
+      - DATABASE_URL=postgresql://ares:ares_password@postgres:5432/ares
+      - REDIS_URL=redis://redis:6379
+      - KAFKA_BROKERS=kafka:9092
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    networks:
+      - ares-network
+
+  # Analysis Service
+  analysis-service:
+    build: ./services/analysis
+    environment:
+      - DATABASE_URL=postgresql://ares:ares_password@postgres:5432/ares
+      - REDIS_URL=redis://redis:6379
+      - NEO4J_URI=bolt://neo4j:7687
+    depends_on:
+      - postgres
+      - redis
+      - neo4j
+    networks:
+      - ares-network
+
+  # SBOM Service
+  sbom-service:
+    build: ./services/sbom
+    environment:
+      - DATABASE_URL=postgresql://ares:ares_password@postgres:5432/ares
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - ares-network
+
+  # Policy Engine Service
+  policy-service:
+    build: ./services/policy
+    environment:
+      - DATABASE_URL=postgresql://ares:ares_password@postgres:5432/ares
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - ares-network
+
+  # Notification Service
+  notification-service:
+    build: ./services/notification
+    environment:
+      - DATABASE_URL=postgresql://ares:ares_password@postgres:5432/ares
+      - REDIS_URL=redis://redis:6379
+      - KAFKA_BROKERS=kafka:9092
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    networks:
+      - ares-network
+
+  # Report Generation Service
+  report-service:
+    build: ./services/report
+    environment:
+      - DATABASE_URL=postgresql://ares:ares_password@postgres:5432/ares
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - ares-network
+
+  # Attack Graph Service
+  attack-graph-service:
+    build: ./services/attack-graph
+    environment:
+      - DATABASE_URL=postgresql://ares:ares_password@postgres:5432/ares
+      - NEO4J_URI=bolt://neo4j:7687
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - neo4j
+      - redis
+    networks:
+      - ares-network
+
+  # User Management Service
+  user-service:
+    build: ./services/user
+    environment:
+      - DATABASE_URL=postgresql://ares:ares_password@postgres:5432/ares
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - ares-network
+
+  # Vulnerability Management Service
+  vuln-management-service:
+    build: ./services/vuln-management
+    environment:
+      - DATABASE_URL=postgresql://ares:ares_password@postgres:5432/ares
+      - REDIS_URL=redis://redis:6379
+      - KAFKA_BROKERS=kafka:9092
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    networks:
+      - ares-network
+
+  # AI/ML Service
+  ai-service:
+    build: ./services/ai
+    environment:
+      - DATABASE_URL=postgresql://ares:ares_password@postgres:5432/ares
+      - REDIS_URL=redis://redis:6379
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - ares-network
+
+  # PostgreSQL
+  postgres:
+    image: postgres:15
+    environment:
+      - POSTGRES_DB=ares
+      - POSTGRES_USER=ares
+      - POSTGRES_PASSWORD=ares_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - ares-network
+
+  # MongoDB
+  mongodb:
+    image: mongo:7
+    environment:
+      - MONGO_INITDB_DATABASE=ares
+    volumes:
+      - mongodb-data:/data/db
+    networks:
+      - ares-network
+
+  # Neo4j
+  neo4j:
+    image: neo4j:5
+    environment:
+      - NEO4J_AUTH=neo4j/ares_password
+    volumes:
+      - neo4j-data:/data
+    networks:
+      - ares-network
+
+  # ClickHouse
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    networks:
+      - ares-network
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis-data:/data
+    networks:
+      - ares-network
+
+  # Kafka
+  kafka:
+    image: confluentinc/cp-kafka:latest
+    environment:
+      - KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+    depends_on:
+      - zookeeper
+    networks:
+      - ares-network
+
+  # Zookeeper
+  zookeeper:
+    image: confluentinc/cp-zookeeper:latest
+    environment:
+      - ZOOKEEPER_CLIENT_PORT=2181
+    networks:
+      - ares-network
+
+  # Elasticsearch
+  elasticsearch:
+    image: elasticsearch:8
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    networks:
+      - ares-network
+
+  # Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - ares-network
+
+  # Grafana
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - ares-network
+
+volumes:
+  postgres-data:
+  mongodb-data:
+  neo4j-data:
+  clickhouse-data:
+  redis-data:
+  elasticsearch-data:
+  grafana-data:
+
+networks:
+  ares-network:
+    driver: bridge

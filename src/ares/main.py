@@ -12,7 +12,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import HTMLResponse, JSONResponse
 from starlette.types import ASGIApp, Scope, Receive, Send, Message
 
-from .config import settings
+from .config import get_settings
 from .db.database import Database
 from .api.v1 import router as api_router
 
@@ -57,14 +57,15 @@ class CSPMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         async def send_wrapper(message: Message) -> None:
             if message["type"] == "http.response.start":
-                headers = dict(message.get("headers", []))
-                headers["content-security-policy"] = self.csp_value.encode()
-                headers["x-content-type-options"] = b"nosniff"
-                headers["x-frame-options"] = b"DENY"
-                headers["x-xss-protection"] = b"1; mode=block"
-                headers["referrer-policy"] = b"strict-origin-when-cross-origin"
-                headers["permissions-policy"] = b"geolocation=(), microphone=(), camera=()"
-                message["headers"] = list(headers.items())
+                headers = list(message.get("headers", []))
+                # Add CSP headers
+                headers.append([b"content-security-policy", self.csp_value.encode()])
+                headers.append([b"x-content-type-options", b"nosniff"])
+                headers.append([b"x-frame-options", b"DENY"])
+                headers.append([b"x-xss-protection", b"1; mode=block"])
+                headers.append([b"referrer-policy", b"strict-origin-when-cross-origin"])
+                headers.append([b"permissions-policy", b"geolocation=(), microphone=(), camera=()"])
+                message["headers"] = headers
             await send(message)
 
         await self.app(scope, receive, send_wrapper)
@@ -111,13 +112,9 @@ def create_app() -> FastAPI:
     async def startup_event():
         nonlocal db
         # Initialize database
-        db = Database()
-        await db.initialize()
-
-        # Create tables
-        from .db import Base
-        async with db.engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
+        from pathlib import Path
+        db = Database(Path("ares.db"))
+        await db.init_db()
 
     @app.on_event("shutdown")
     async def shutdown_event():
@@ -134,17 +131,17 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Apply CSP middleware
-    app.add_middleware(CSPMiddleware, csp_value=get_csp())
+    # Apply security headers middleware
+    app.add_middleware(SecurityHeadersMiddleware)
+
+    # API router - must be before frontend mount to avoid route conflicts
+    app.include_router(api_router, prefix="/api/v1")
 
     # Mount static files
     app.mount("/static", StaticFiles(directory="src/ares/static"), name="static")
 
     # Templates
     templates = Jinja2Templates(directory="src/ares/templates")
-
-    # API router
-    app.include_router(api_router, prefix="/api/v1")
 
     @app.get("/", response_class=HTMLResponse)
     async def index(request: Request):

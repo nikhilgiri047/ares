@@ -86,3 +86,10 @@ def get_database(db_path: Path | None = None) -> Database:
     if db_path is None:
         db_path = Path("ares.db")
     return Database(db_path)
+
+
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """Dependency injection for FastAPI to get database session."""
+    db = get_database()
+    async for session in db.get_session():
+        yield session

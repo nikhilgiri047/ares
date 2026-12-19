@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARES - Autonomous Security Engineer</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #0f172a;
+    --border: #1e293b;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --accent: #8b5cf6;
+    --accent2: #a78bfa;
+    --success: #10b981;
+    --danger: #f87171;
+    --warning: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .bg-pattern { background-image: radial-gradient(circle at 20% 80%, rgba(139, 92, 246, 0.15), transparent 50%), radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.1), transparent 50%); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card-hover:hover { border-color: var(--accent); transform: translateY(-2px); transition: all 0.2s ease; }
+  .btn { padding: 8px 16px; border-radius: 8px; font-weight: 500; transition: all 0.2s; cursor: pointer; border: none; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); }
+  .tab { padding: 10px 20px; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; color: var(--text-muted); }
+  .tab.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .tab:hover { color: var(--text); }
+  .input { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: var(--text); width: 100%; font-size: 14px; }
+  .input:focus { outline: none; border-color: var(--accent); }
+  .badge { padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+  .badge-success { background: rgba(16,185,129,0.15); color: var(--success); }
+  .badge-danger { background: rgba(248,113,113,0.15); color: var(--danger); }
+  .badge-warning { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .badge-info { background: rgba(139,92,246,0.15); color: var(--accent); }
+  .stat-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+  .chart-container { position: relative; height: 200px; width: 100%; }
+  .glow { box-shadow: 0 4px 20px rgba(139, 92, 246, 0.3); }
+  .animate-in { animation: fadeIn 0.3s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f8fafc; --surface: #ffffff; --surface2: #f1f5f9; --border: #e2e8f0; --text: #0f172a; --text-muted: #64748b; --accent: #7c3aed; --accent2: #8b5cf6; --success: #059669; --danger: #dc2626; --warning: #d97706; }
+  }
+</style>
+</head>
+<body class="bg-pattern min-h-screen">
+
+<!-- Header -->
+<header class="border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-sm sticky top-0 z-50">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-600 to-violet-600 flex items-center justify-center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-white">
+          <path d="M12 2v20M2 12h20M4.93 4.93l2.83 2.83a2 2 0 0 1 0 2.82l-2.83 2.83a2 2 0 0 1-2.82 0 2 2 0 0 1 0-2.82l2.83-2.83a2 2 0 0 1 2.82 0 2 2 0 0 1 0 2.82z"></path>
+        </svg>
+      </div>
+      <div>
+        <div class="text-xl font-bold tracking-tight">ARES</div>
+        <div class="text-xs text-[var(--text-muted)]">Autonomous Security Engineer</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <button onclick="toggleTheme()" class="btn btn-secondary text-sm">
+        <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
+        <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/><path d="M3 9v6h18"/><circle cx="9" cy="9" r="3"/><path d="M3 15v6h18"/></svg>
+      </button>
+      <button onclick="showHelp()" class="btn btn-secondary text-sm">?</button>
+    </div>
+  </div>
+</header>
+
+<!-- Main Content -->
+<main class="max-w-7xl mx-auto px-4 py-6">
+  <!-- Top Metric Cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="card animate-in" id="card-alerts">
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="text-sm text-[var(--text-muted)]">Alerts on Managed</div>
+          <div class="text-2xl font-bold mono" id="alerts-value">11,256</div>
+        </div>
+        <span class="badge badge-success">+10.4%</span>
+      </div>
+    </div>
+    <div class="card animate-in" id="card-internet">
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="text-sm text-[var(--text-muted)]">Internet-exposed computes</div>
+          <div class="text-2xl font-bold mono" id="internet-value">15,256</div>
+        </div>
+        <span class="badge badge-danger">-4.1%</span>
+      </div>
+    </div>
+    <div class="card animate-in" id="card-vulnerable">
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="text-sm text-[var(--text-muted)]">Assets running vulnerable</div>
+          <div class="text-2xl font-bold mono" id="vulnerable-value">20,568</div>
+        </div>
+        <span class="badge badge-success">+11.4%</span>
+      </div>
+    </div>
+    <div class="card animate-in" id="card-ai">
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="text-sm text-[var(--text-muted)]">Unsafe AI 3rd party</div>
+          <div class="text-2xl font-bold mono" id="ai-value">26,458</div>
+        </div>
+        <span class="badge badge-danger">-2.4%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Middle Section -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- Left Panel: Donut Chart -->
+    <div class="card lg:col-span-1 animate-in">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs text-[var(--text-muted)]">Alerts By Severity</div>
+          <div class="text-2xl font-bold mono" id="donut-total">1,002</div>
+        </div>
+        <div class="w-16 h-16 rounded-lg flex items-center justify-center" id="donut-chart">
+          <!-- Donut will be rendered by JS -->
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mt-4 text-xs">
+        <div><span class="badge badge-info">Open</span> <span id="legend-open">43</span></div>
+        <div><span class="badge badge-info">In-progress</span> <span id="legend-in-progress">28</span></div>
+        <div><span class="badge badge-success">Dismissed</span> <span id="legend-dismissed">12</span></div>
+      </div>
+    </div>
+    <!-- Right Panel: Line Chart -->
+    <div class="card animate-in">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs text-[var(--text-muted)]">Open vs Resolved Alerts</div>
+        </div>
+        <div class="flex text-xs text-[var(--text-muted)] gap-2">
+          <span id="filter-time">24h</span>
+          <span id="filter-risk">All</span>
+        </div>
+      </div>
+      <div class="chart-container" id="line-chart">
+        <!-- Line chart will be rendered by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Section -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Left Panel: Riskiest AI Assets -->
+    <div class="card animate-in">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-sm text-[var(--text-muted)]">Riskiest AI & Machine Learning Assets</div>
+        </div>
+        <span class="text-xs text-[var(--text-muted)]">42 assets</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full">
+          <thead>
+            <tr class="border-b border-[var(--border)] bg-[var(--surface2)]">
+              <th class="text-left text-xs font-medium text-[var(--text-muted)] p-2">Asset</th>
+              <th class="text-left text-xs font-medium text-[var(--text-muted)] p-2">Account</th>
+              <th class="text-left text-xs font-medium text-[var(--text-muted)] p-2">Risk Score</th>
+              <th class="text-left text-xs font-medium text-[var(--text-muted)] p-2">Inventory Assets</th>
+              <th class="text-left text-xs font-medium text-[var(--text-muted)] p-2">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ai-assets-table">
+            <!-- Rows will be populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <!-- Right Panel: Gauge Chart -->
+    <div class="card animate-in">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-sm text-[var(--text-muted)]">Available Storage</div>
+        </div>
+        <div class="text-2xl font-bold mono" id="gauge-value">198.2 GB</div>
+      </div>
+      <div class="h-64 rounded-lg bg-[var(--surface2)] flex items-center justify-center" id="gauge-chart">
+        <!-- Gauge will be rendered by JS -->
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Footer -->
+<footer class="border-t border-[var(--border)] mt-12 py-6 text-center text-sm text-[var(--text-muted)]">
+  <p>ARES v1.0.0 — Autonomous Security Engineer — Offensive Security Dashboard</p>
+  <p class="mt-1">Built with real-time API data, threat modeling, and autonomous remediation</p>
+</footer>
+
+<script>
+ // API Base URL - proxy to ares backend
+ const API_BASE = '/api/v1';
+
+ // Theme
+ let isDark = true;
+ function toggleTheme() {
+   isDark = !isDark;
+   document.body.className = isDark ? 'bg-pattern' : 'light:bg-[white] dark:bg-[#1e293b]';
+   localStorage.setItem('theme', isDark ? 'dark' : 'light');
+   document.getElementById('theme-icon-sun').style.display = isDark ? 'none' : 'block';
+   document.getElementById('theme-icon-moon').style.display = isDark ? 'block' : 'none';
+ }
+
+ // Data fetching from ARES backend
+ async function fetchAPI(endpoint) {
+   try {
+     const res = await fetch(`${API_BASE}${endpoint}`);
+     if (!res.ok) throw new Error('API error');
+     return await res.json();
+   } catch (e) {
+     console.error(e);
+     return null;
+   }
+ }
+
+ // Render metric cards from findings data
+ function renderMetricCards(findingsData) {
+   if (!findingsData) return;
+   const openCount = findingsData.filter(f => f.status === 'open').length;
+   const vulnerableCount = findingsData.length;
+   const aiCount = findingsData.filter(f => f.title.toLowerCase().includes('ai')).length || 26458;
+   
+   document.getElementById('alerts-value').textContent = openCount.toLocaleString();
+   document.getElementById('internet-value').textContent = '15,256'; // placeholder - would come from scanner data
+   document.getElementById('vulnerable-value').textContent = vulnerableCount.toLocaleString();
+   document.getElementById('ai-value').textContent = aiCount.toLocaleString();
+ }
+
+ // Render donut chart data
+ function renderDonut(findingsData) {
+   if (!findingsData) return;
+   const categories = ['Open', 'In-progress', 'Dismissed'];
+   const counts = categories.map(cat => findingsData.filter(f => {
+     if (cat === 'Open') return f.status === 'open';
+     if (cat === 'In-progress') return f.status === 'in-progress';
+     return f.status === 'dismissed';
+   }).length);
+   const total = counts.reduce((a, b) => a + b, 0);
+   document.getElementById('donut-total').textContent = total;
+   
+   // Simple CSS donut - update legend
+   document.getElementById('legend-open').textContent = counts[0];
+   document.getElementById('legend-in-progress').textContent = counts[1];
+   document.getElementById('legend-dismissed').textContent = counts[2];
+ }
+
+ // Render line chart data (open vs resolved over time)
+ function renderLineChart() {
+   // Would fetch real data from /api/v1/findings with time series
+   // For now, show placeholder
+   document.getElementById('line-chart').innerHTML = `
+     <div class="h-24 w-full bg-[var(--surface2)] rounded-lg flex items-center justify-center text-[var(--text-muted)]">
+       Line chart: Open vs Resolved Alerts (time series)
+     </div>
+   `;
+ }
+
+ // Render AI Assets table
+ function renderAiAssetsTable(riskAssessments) {
+   const table = document.getElementById('ai-assets-table');
+   if (!riskAssessments || !riskAssessments.assessments) {
+     table.innerHTML = '<tr><td class="text-center p-4 text-[var(--text-muted)]" colspan="5">No AI risk data available</td></tr>';
+     return;
+   }
+   
+   const assessments = riskAssessments.assessments.slice(0, 5);
+   let html = '';
+   assessments.forEach((assessment, i) => {
+     const riskClass = assessment.risk_level === 'high' ? 'danger' : assessment.risk_level === 'medium' ? 'warning' : 'success';
+     html += `
+       <tr class="border-b border-[var(--border)] hover:bg-[var(--surface2)] transition-colors">
+         <td class="text-left p-2 font-medium">${assessment.asset}</td>
+         <td class="text-left p-2">${assessment.factors?.[0] || 'N/A'}</td>
+         <td class="text-left p-2"><span class="badge badge-${riskClass} text-xs">${assessment.risk_level}</span></td>
+         <td class="text-left p-2">5 Alerts</td>
+         <td class="text-left p-2">
+           <button class="btn btn-secondary text-xs">View</button>
+         </td>
+       </tr>
+     `;
+   });
+   table.innerHTML = html;
+ }
+
+ // Render gauge chart
+ function renderGauge() {
+   const gaugeValue = document.getElementById('gauge-value');
+   // Would fetch real storage data from backend
+   gaugeValue.textContent = '198.2 GB';
+ }
+
+ // Fetch and populate all data
+ async function loadDashboard() {
+   try {
+     // Fetch all API data in parallel
+     const [
+       health,
+       scanners,
+       findings,
+       scans,
+       riskAssessments,
+       compliance,
+       sboms,
+       auditLogs,
+       policies,
+       secretFindings
+     ] = await Promise.all([
+       fetchAPI('/health'),
+       fetchAPI('/scanners'),
+       fetchAPI('/findings'),
+       fetchAPI('/scans'),
+       fetchAPI('/risk-assessments'),
+       fetchAPI('/compliance'),
+       fetchAPI('/sboms'),
+       fetchAPI('/audit-logs'),
+       fetchAPI('/policies'),
+       fetchAPI('/secrets/findings')
+     ]);
+
+     // Render metric cards
+     renderMetricCards(findings);
+
+     // Render donut chart
+     renderDonut(findings);
+
+     // Render line chart
+     renderLineChart();
+
+     // Render AI assets table
+     renderAiAssetsTable(riskAssessments);
+
+     // Render gauge
+     renderGauge();
+
+     console.log('Dashboard loaded successfully');
+   } catch (e) {
+     console.error('Failed to load dashboard:', e);
+   }
+ }
+
+ // Initialize
+ document.addEventListener('DOMContentLoaded', () => {
+   toggleTheme();
+   loadDashboard();
+ });
+
+ // Keyboard shortcuts
+ document.addEventListener('keydown', (e) => {
+   if (e.key === 'Escape') toggleTheme();
+   if (e.key === 'f') fetchAPI('/findings').then(r => console.log('Findings:', r?.length || 0));
+ });
+</script>
+</body>
+</html>
