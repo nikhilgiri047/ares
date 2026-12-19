@@ -22,10 +22,7 @@ jobs:
         run: |
           python -m pip install -e ".[dev]"
           python -m pip install --upgrade fastapi
+          python -c "import sqlalchemy; import pydantic; import httpx; print('deps ok')"
 
       - name: Run tests
-        run: |
-          python -m pytest -q
-          python -c "import sqlalchemy; print('sqlalchemy ok')"
-          python -c "import pydantic; print('pydantic ok')"
-          python -c "import httpx; print('httpx ok')"
+        run: python -m pytest -q
