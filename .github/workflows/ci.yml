@@ -24,7 +24,7 @@ jobs:
           python -m pip install --upgrade fastapi sqlalchemy pydantic httpx starlette python-multipart
 
       - name: Verify install
-        run: python -c "import application; print('app ok (ID 101 in ares)');"
+        run: python -c "import src.ares; print('ares import ok (ID 101 in ares)');"
 
       - name: Run tests
         run: python -m pytest -q
