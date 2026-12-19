@@ -27,14 +27,19 @@ async def list_scanners():
 @router.post("/scan/trivy")
 async def run_trivy_scan(request: dict):
     """Run a Trivy scan."""
-    from ares.scanners.trivy import TrivyScanner
-    scanner = TrivyScanner()
-    result = scanner.scan(
-        target=request.get("target", "test"),
-        target_type=request.get("target_type", "dependency"),
-        mode=request.get("mode", "dependency")
-    )
-    return result.to_dict()
+    try:
+        from ares.scanners.trivy import TrivyScanner
+        scanner = TrivyScanner()
+        result = scanner.scan(
+            target=request.get("target", "test"),
+            target_type=request.get("target_type", "dependency"),
+            mode=request.get("mode", "dependency")
+        )
+        return result.to_dict()
+    except FileNotFoundError:
+        return {"error": "Trivy CLI not installed. Install from https://aquasecurity.github.io/trivy/", "status": "error", "findings": []}
+    except Exception as e:
+        return {"error": str(e), "status": "error", "findings": []}
 
 
 @router.post("/scan/zap")
@@ -52,13 +57,19 @@ async def run_zap_scan(request: dict):
 @router.post("/scan/semgrep")
 async def run_semgrep_scan(request: dict):
     """Run a Semgrep scan."""
-    from ares.scanners.semgrep import SemgrepScanner
-    scanner = SemgrepScanner()
-    result = scanner.scan(
-        target=request.get("target", "src"),
-        scan_mode=request.get("scan_mode", "full")
-    )
-    return result.to_dict()
+    try:
+        from ares.scanners.semgrep import SemgrepScanner
+        scanner = SemgrepScanner()
+        result = scanner.scan(
+            target=request.get("target", "src"),
+            target_type=request.get("target_type", "file_path"),
+            profile=request.get("scan_mode", "full")
+        )
+        return result.to_dict()
+    except FileNotFoundError:
+        return {"error": "Semgrep CLI not installed. Install from https://semgrep.dev/", "status": "error", "findings": []}
+    except Exception as e:
+        return {"error": str(e), "status": "error", "findings": []}
 
 
 @router.get("/scanner/scan")

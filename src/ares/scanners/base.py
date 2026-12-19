@@ -328,6 +328,10 @@ class BaseScanner:
         self.name = "base"
         self.version = "1.0.0"
         self.supported_languages: List[str] = []
+    
+    def _log(self, message: str, level: str = "info") -> None:
+        """Log a message."""
+        print(f"[{self.name}] [{level.upper()}] {message}")
 
     def scan(
         self,

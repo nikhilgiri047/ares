@@ -217,6 +217,22 @@
       <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
       <span class="nav-label">Compliance</span>
     </div>
+    <div class="nav-item" data-view="secrets" onclick="switchView('secrets')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+      <span class="nav-label">Secrets</span>
+    </div>
+    <div class="nav-item" data-view="policies" onclick="switchView('policies')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span class="nav-label">Policies</span>
+    </div>
+    <div class="nav-item" data-view="sbom" onclick="switchView('sbom')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      <span class="nav-label">SBOM</span>
+    </div>
+    <div class="nav-item" data-view="audit" onclick="switchView('audit')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      <span class="nav-label">Audit Logs</span>
+    </div>
   </div>
   
   <div class="sidebar-footer">
@@ -268,6 +284,14 @@
       <div class="view-tab" data-view="findings" onclick="switchView('findings')">Findings</div>
       <div class="view-tab" data-view="scans" onclick="switchView('scans')">Scans</div>
       <div class="view-tab" data-view="risk" onclick="switchView('risk')">Risk</div>
+      <div class="view-tab" data-view="attack-graph" onclick="switchView('attack-graph')">Attack Graph</div>
+      <div class="view-tab" data-view="remediation" onclick="switchView('remediation')">Remediation</div>
+      <div class="view-tab" data-view="threat-model" onclick="switchView('threat-model')">Threat Model</div>
+      <div class="view-tab" data-view="secrets" onclick="switchView('secrets')">Secrets</div>
+      <div class="view-tab" data-view="policies" onclick="switchView('policies')">Policies</div>
+      <div class="view-tab" data-view="sbom" onclick="switchView('sbom')">SBOM</div>
+      <div class="view-tab" data-view="audit" onclick="switchView('audit')">Audit Logs</div>
+      <div class="view-tab" data-view="compliance" onclick="switchView('compliance')">Compliance</div>
     </div>
     
     <!-- Dashboard View -->
@@ -552,6 +576,144 @@
         </div>
       </div>
     </div>
+    
+    <!-- Attack Graph View -->
+    <div class="view-content" id="view-attack-graph">
+      <div class="card animate-in">
+        <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">Attack Graph</div>
+        <p style="color: var(--text-muted); margin-bottom: 16px;">Interactive attack surface graph showing vulnerability paths and critical nodes.</p>
+        <div id="attack-graph-content">
+          <div class="shimmer" style="height: 300px; border-radius: 8px;"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Remediation View -->
+    <div class="view-content" id="view-remediation">
+      <div class="card animate-in">
+        <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">AI Remediation</div>
+        <p style="color: var(--text-muted); margin-bottom: 16px;">AI-generated code fixes with explanations and confidence scores.</p>
+        <div id="remediation-content">
+          <div class="shimmer" style="height: 200px; border-radius: 8px;"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Threat Model View -->
+    <div class="view-content" id="view-threat-model">
+      <div class="card animate-in">
+        <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">Threat Modeling</div>
+        <p style="color: var(--text-muted); margin-bottom: 16px;">Attack surface modeling and threat analysis.</p>
+        <div id="threat-model-content">
+          <div class="shimmer" style="height: 200px; border-radius: 8px;"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Secrets View -->
+    <div class="view-content" id="view-secrets">
+      <div class="card animate-in">
+        <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">Secret Detection</div>
+        <p style="color: var(--text-muted); margin-bottom: 16px;">Detected secrets and credentials in code.</p>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th>Title</th>
+                <th>Location</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="secrets-tbody">
+              <tr class="shimmer" style="height: 40px;"><td colspan="4"></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Policies View -->
+    <div class="view-content" id="view-policies">
+      <div class="card animate-in">
+        <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">Security Policies</div>
+        <p style="color: var(--text-muted); margin-bottom: 16px;">Configured security policies and rules.</p>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Severity</th>
+                <th>Enabled</th>
+              </tr>
+            </thead>
+            <tbody id="policies-tbody">
+              <tr class="shimmer" style="height: 40px;"><td colspan="4"></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    
+    <!-- SBOM View -->
+    <div class="view-content" id="view-sbom">
+      <div class="card animate-in">
+        <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">Software Bill of Materials (SBOM)</div>
+        <p style="color: var(--text-muted); margin-bottom: 16px;">Component inventory and vulnerability tracking.</p>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Version</th>
+                <th>Supplier</th>
+                <th>Licenses</th>
+                <th>Vulnerabilities</th>
+              </tr>
+            </thead>
+            <tbody id="sbom-tbody">
+              <tr class="shimmer" style="height: 40px;"><td colspan="5"></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Audit Logs View -->
+    <div class="view-content" id="view-audit">
+      <div class="card animate-in">
+        <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">Audit Logs</div>
+        <p style="color: var(--text-muted); margin-bottom: 16px;">System activity and audit trail.</p>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>User</th>
+                <th>Timestamp</th>
+                <th>IP Address</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody">
+              <tr class="shimmer" style="height: 40px;"><td colspan="4"></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Compliance View -->
+    <div class="view-content" id="view-compliance">
+      <div class="card animate-in">
+        <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">Compliance Reports</div>
+        <p style="color: var(--text-muted); margin-bottom: 16px;">Security compliance assessment results.</p>
+        <div id="compliance-content">
+          <div class="shimmer" style="height: 200px; border-radius: 8px;"></div>
+        </div>
+      </div>
+    </div>
+    
   </div>
 </div>
 
@@ -615,11 +777,13 @@ function switchView(view) {
     'findings': 'Findings',
     'scans': 'Scans',
     'risk': 'Risk Assessment',
-    'api-security': 'API Security',
-    'cloud': 'Cloud Infrastructure',
-    'inventory': 'Inventory',
-    'attack-paths': 'Attack Paths',
-    'vulnerabilities': 'Vulnerabilities',
+    'attack-graph': 'Attack Graph',
+    'remediation': 'Remediation',
+    'threat-model': 'Threat Model',
+    'secrets': 'Secrets',
+    'policies': 'Policies',
+    'sbom': 'SBOM',
+    'audit': 'Audit Logs',
     'compliance': 'Compliance'
   };
   document.getElementById('view-title').textContent = titles[view] || view;
@@ -628,6 +792,14 @@ function switchView(view) {
   if (view === 'findings') loadFindings();
   if (view === 'scans') loadScans();
   if (view === 'risk') loadRisk();
+  if (view === 'attack-graph') loadAttackGraph();
+  if (view === 'remediation') loadRemediation();
+  if (view === 'threat-model') loadThreatModel();
+  if (view === 'secrets') loadSecrets();
+  if (view === 'policies') loadPolicies();
+  if (view === 'sbom') loadSBOM();
+  if (view === 'audit') loadAudit();
+  if (view === 'compliance') loadCompliance();
 }
 
 // API calls
@@ -885,6 +1057,223 @@ async function loadRisk() {
     content.innerHTML = html;
   } else {
     content.innerHTML = '<p style="color: var(--text-muted);">No risk assessments available.</p>';
+  }
+}
+
+// Load attack graph
+async function loadAttackGraph() {
+  const content = document.getElementById('attack-graph-content');
+  const data = await fetchAPI('/attack-graph/test-scan');
+  if (data && data.nodes) {
+    let html = '<div style="margin-bottom: 16px;">';
+    html += '<p style="font-size: 13px; color: var(--text-muted);">Nodes: ' + data.nodes.length + ' | Edges: ' + data.edges.length + '</p>';
+    html += '</div>';
+    html += '<div style="background: var(--surface2); border-radius: 8px; padding: 16px; min-height: 200px;">';
+    html += '<svg width="100%" height="200" viewBox="0 0 400 200">';
+    data.nodes.forEach((node, i) => {
+      const x = 50 + (i % 4) * 90;
+      const y = 50 + Math.floor(i / 4) * 80;
+      const color = node.type === 'vulnerability' ? '#f87171' : node.type === 'asset' ? '#8b5cf6' : '#06b6d4';
+      html += '<circle cx="' + x + '" cy="' + y + '" r="20" fill="' + color + '" opacity="0.8"/>';
+      html += '<text x="' + x + '" y="' + (y + 35) + '" text-anchor="middle" fill="var(--text-muted)" font-size="10">' + (node.label || node.id) + '</text>';
+    });
+    data.edges.forEach((edge) => {
+      const sourceIdx = data.nodes.findIndex(n => n.id === edge.source);
+      const targetIdx = data.nodes.findIndex(n => n.id === edge.target);
+      if (sourceIdx >= 0 && targetIdx >= 0) {
+        const sx = 50 + (sourceIdx % 4) * 90;
+        const sy = 50 + Math.floor(sourceIdx / 4) * 80;
+        const tx = 50 + (targetIdx % 4) * 90;
+        const ty = 50 + Math.floor(targetIdx / 4) * 80;
+        html += '<line x1="' + sx + '" y1="' + sy + '" x2="' + tx + '" y2="' + ty + '" stroke="var(--border)" stroke-width="1.5" marker-end="url(#arrow)"/>';
+      }
+    });
+    html += '<defs><marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="var(--text-muted)"/></marker></defs>';
+    html += '</svg>';
+    html += '</div>';
+    content.innerHTML = html;
+  } else {
+    content.innerHTML = '<p style="color: var(--text-muted);">No attack graph data available. Create a scan first.</p>';
+  }
+}
+
+// Load remediation
+async function loadRemediation() {
+  const content = document.getElementById('remediation-content');
+  const data = await fetchAPI('/remediations/test');
+  if (data && data.remediations && data.remediations.length > 0) {
+    let html = '';
+    data.remediations.forEach((r) => {
+      html += '<div class="card" style="margin-bottom: 12px;">' +
+        '<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">' +
+          '<div style="font-weight: 600;">' + r.fix_type + ' (' + r.language + ')</div>' +
+          '<span class="risk-badge badge-info">' + r.ai_confidence + ' confidence</span>' +
+        '</div>' +
+        '<div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">' + r.explanation + '</div>' +
+        '<pre style="background: var(--surface2); padding: 12px; border-radius: 6px; font-size: 12px; overflow-x: auto; color: var(--success);">' + r.patch_content + '</pre>' +
+      '</div>';
+    });
+    content.innerHTML = html;
+  } else {
+    content.innerHTML = '<p style="color: var(--text-muted);">No remediations available. Run a scan and generate fixes.</p>';
+  }
+}
+
+// Load threat model
+async function loadThreatModel() {
+  const content = document.getElementById('threat-model-content');
+  const data = await fetchAPI('/threat-models');
+  if (data && data.models && data.models.length > 0) {
+    let html = '';
+    data.models.forEach((m) => {
+      html += '<div class="card" style="margin-bottom: 12px;">' +
+        '<div style="display: flex; align-items: center; justify-content: space-between;">' +
+          '<div style="font-weight: 600;">Threat Model ' + m.id + '</div>' +
+          '<span class="risk-badge ' + (m.risk_score === 'high' ? 'badge-danger' : m.risk_score === 'medium' ? 'badge-warning' : 'badge-success') + '">' + m.risk_score + '</span>' +
+        '</div>' +
+        '<div style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">Created: ' + new Date(m.created_at).toLocaleString() + '</div>' +
+      '</div>';
+    });
+    html += '<button class="btn btn-primary" style="margin-top: 12px;" onclick="createThreatModel()">Create New Threat Model</button>';
+    content.innerHTML = html;
+  } else {
+    content.innerHTML = '<p style="color: var(--text-muted); margin-bottom: 12px;">No threat models yet.</p><button class="btn btn-primary" onclick="createThreatModel()">Create Threat Model</button>';
+  }
+}
+
+// Load secrets
+async function loadSecrets() {
+  const data = await fetchAPI('/secrets/findings');
+  const tbody = document.getElementById('secrets-tbody');
+  if (data && data.findings && data.findings.length > 0) {
+    let html = '';
+    data.findings.forEach((f) => {
+      const sevClass = f.severity === 'critical' ? 'badge-danger' : f.severity === 'high' ? 'badge-warning' : 'badge-info';
+      html += '<tr>' +
+        '<td><span class="risk-badge ' + sevClass + '">' + f.severity + '</span></td>' +
+        '<td style="font-weight: 500;">' + f.title + '</td>' +
+        '<td style="font-size: 12px; color: var(--text-muted);">' + f.location + '</td>' +
+        '<td>' + f.status + '</td>' +
+      '</tr>';
+    });
+    tbody.innerHTML = html;
+  } else {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 24px;">No secret findings. Run a secret scan.</td></tr>';
+  }
+}
+
+// Load policies
+async function loadPolicies() {
+  const data = await fetchAPI('/policies');
+  const tbody = document.getElementById('policies-tbody');
+  if (data && data.policies && data.policies.length > 0) {
+    let html = '';
+    data.policies.forEach((p) => {
+      html += '<tr>' +
+        '<td style="font-weight: 500;">' + p.name + '</td>' +
+        '<td>' + p.type + '</td>' +
+        '<td><span class="risk-badge ' + (p.severity === 'critical' ? 'badge-danger' : p.severity === 'high' ? 'badge-warning' : 'badge-info') + '">' + p.severity + '</span></td>' +
+        '<td>' + (p.enabled ? '✓ Enabled' : '✗ Disabled') + '</td>' +
+      '</tr>';
+    });
+    tbody.innerHTML = html;
+  } else {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 24px;">No policies configured.</td></tr>';
+  }
+}
+
+// Load SBOM
+async function loadSBOM() {
+  const data = await fetchAPI('/sboms');
+  const tbody = document.getElementById('sbom-tbody');
+  if (data && data.sboms && data.sboms.length > 0) {
+    let html = '';
+    data.sboms.forEach((s) => {
+      html += '<tr>' +
+        '<td style="font-weight: 500;">' + s.component_name + '</td>' +
+        '<td>' + s.version + '</td>' +
+        '<td>' + s.supplier + '</td>' +
+        '<td>' + (s.licenses || []).join(', ') + '</td>' +
+        '<td>' + (s.vulnerabilities ? s.vulnerabilities.length : 0) + '</td>' +
+      '</tr>';
+    });
+    tbody.innerHTML = html;
+  } else {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">No SBOM data available.</td></tr>';
+  }
+}
+
+// Load audit logs
+async function loadAudit() {
+  const data = await fetchAPI('/audit-logs');
+  const tbody = document.getElementById('audit-tbody');
+  if (data && data.logs && data.logs.length > 0) {
+    let html = '';
+    data.logs.forEach((l) => {
+      html += '<tr>' +
+        '<td style="font-weight: 500;">' + l.action + '</td>' +
+        '<td>' + l.user + '</td>' +
+        '<td style="font-size: 12px; color: var(--text-muted);">' + new Date(l.timestamp).toLocaleString() + '</td>' +
+        '<td style="font-size: 12px; color: var(--text-muted);">' + l.ip_address + '</td>' +
+      '</tr>';
+    });
+    tbody.innerHTML = html;
+  } else {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-muted); padding: 24px;">No audit logs available.</td></tr>';
+  }
+}
+
+// Load compliance
+async function loadCompliance() {
+  const data = await fetchAPI('/compliance');
+  const content = document.getElementById('compliance-content');
+  if (data && data.reports && data.reports.length > 0) {
+    let html = '';
+    data.reports.forEach((r) => {
+      html += '<div class="card" style="margin-bottom: 12px;">' +
+        '<div style="display: flex; align-items: center; justify-content: space-between;">' +
+          '<div>' +
+            '<div style="font-weight: 600;">' + r.framework + '</div>' +
+            '<div style="font-size: 12px; color: var(--text-muted);">Status: ' + r.status + '</div>' +
+          '</div>' +
+          '<div style="text-align: right;">' +
+            '<div style="font-size: 24px; font-weight: 700;">' + r.score + '</div>' +
+            '<div style="font-size: 11px; color: var(--text-muted);">Score</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">Findings: ' + r.findings_count + ' | Last assessed: ' + new Date(r.last_assessed).toLocaleString() + '</div>' +
+      '</div>';
+    });
+    content.innerHTML = html;
+  } else {
+    content.innerHTML = '<p style="color: var(--text-muted);">No compliance reports available.</p>';
+  }
+}
+
+// Helper functions
+function createThreatModel() {
+  fetchAPI('/threat-models', 'POST', {scan_id: 'test', architecture: 'web_app'}).then(() => {
+    showToast('Threat model created', 'success');
+    loadThreatModel();
+  });
+}
+
+// Override fetchAPI for POST
+const originalFetchAPI = fetchAPI;
+async function fetchAPI(endpoint, method, body) {
+  try {
+    const options = { method: method || 'GET' };
+    if (body) {
+      options.headers = { 'Content-Type': 'application/json' };
+      options.body = JSON.stringify(body);
+    }
+    const res = await fetch(API_BASE + endpoint, options);
+    if (!res.ok) throw new Error('API error: ' + res.status);
+    return await res.json();
+  } catch (e) {
+    console.error(e);
+    showToast('API error: ' + e.message, 'error');
+    return null;
   }
 }
 
