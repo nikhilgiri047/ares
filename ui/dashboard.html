@@ -916,6 +916,7 @@ const VIEW_TITLES = {
 function switchView(view) {
   if (!document.getElementById('view-' + view)) return;
   state.currentView = view;
+  if (window.history && history.replaceState) history.replaceState(null, '', '#' + view);
   document.querySelectorAll('.view-content').forEach(function(el) { el.classList.remove('active'); });
   document.getElementById('view-' + view).classList.add('active');
   document.querySelectorAll('.view-tab').forEach(function(el) { el.classList.toggle('active', el.getAttribute('data-view') === view); });
@@ -2033,7 +2034,21 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   });
 
-  loadDashboard();
+  window.addEventListener('hashchange', function() {
+    const v = (location.hash || '').replace('#', '');
+    if (v && document.getElementById('view-' + v) && v !== state.currentView) {
+      switchView(v);
+      if (v !== 'dashboard') loadDashboard();
+    }
+  });
+
+  const hashView = (location.hash || '').replace('#', '');
+  if (hashView && document.getElementById('view-' + hashView)) {
+    switchView(hashView);
+    if (hashView !== 'dashboard') loadDashboard();
+  } else {
+    loadDashboard();
+  }
 });
 </script>
 </body>
