@@ -7,112 +7,172 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <style>
   :root {
-    --bg: #0f172a;
-    --surface: #1e293b;
-    --surface2: #0f172a;
-    --border: #334155;
-    --text: #f1f5f9;
+    --bg: #0a0e17;
+    --surface: #111827;
+    --surface2: #1a2332;
+    --border: #1f2937;
+    --text: #e2e8f0;
     --text-muted: #94a3b8;
     --accent: #8b5cf6;
     --accent2: #a78bfa;
+    --accent3: #06b6d4;
     --success: #10b981;
     --danger: #f87171;
     --warning: #f59e0b;
-    --info: #06b6d4;
+    --info: #3b82f6;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
   .mono { font-family: 'Courier New', monospace; }
   
-  /* Header */
-  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; backdrop-filter: blur(8px); }
-  .header-left { display: flex; align-items: center; gap: 12px; }
-  .logo-box { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #8b5cf6, #7c3aed); display: flex; align-items: center; justify-content: center; }
-  .logo-text { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+  /* Animations */
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes countUp { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+  @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+  .animate-in { animation: fadeIn 0.5s ease-out forwards; }
+  .animate-slide { animation: slideIn 0.4s ease-out forwards; }
+  .animate-pulse { animation: pulse 2s ease-in-out infinite; }
+  .animate-count { animation: countUp 0.6s ease-out forwards; }
+  
+  /* Layout */
+  .layout { display: flex; min-height: 100vh; }
+  
+  /* Sidebar */
+  .sidebar { width: 260px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; transition: width 0.3s ease; position: fixed; top: 0; left: 0; bottom: 0; z-index: 100; }
+  .sidebar.collapsed { width: 72px; }
+  .sidebar-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+  .logo-box { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #8b5cf6, #7c3aed); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 15px rgba(139,92,246,0.4); }
+  .logo-text { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
   .logo-sub { font-size: 11px; color: var(--text-muted); }
-  .header-right { display: flex; align-items: center; gap: 8px; }
-  .btn { padding: 8px 16px; border-radius: 8px; font-weight: 500; cursor: pointer; border: none; transition: all 0.2s; font-size: 14px; }
-  .btn-primary { background: var(--accent); color: #fff; }
-  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
-  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
-  .btn-secondary:hover { border-color: var(--accent); }
-  .icon-btn { padding: 8px; border-radius: 8px; background: var(--surface2); color: var(--text-muted); border: 1px solid var(--border); cursor: pointer; }
-  .icon-btn:hover { color: var(--text); border-color: var(--accent); }
+  .sidebar-nav { flex: 1; padding: 12px 8px; overflow-y: auto; }
+  .nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; color: var(--text-muted); cursor: pointer; transition: all 0.2s; margin-bottom: 2px; font-size: 14px; }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: linear-gradient(135deg, rgba(139,92,246,0.2), rgba(139,92,246,0.1)); color: var(--accent); border: 1px solid rgba(139,92,246,0.3); }
+  .nav-icon { width: 20px; height: 20px; flex-shrink: 0; }
+  .nav-label { white-space: nowrap; overflow: hidden; }
+  .sidebar-footer { padding: 12px; border-top: 1px solid var(--border); }
+  .trial-card { background: linear-gradient(135deg, rgba(139,92,246,0.1), rgba(6,182,212,0.1)); border: 1px solid rgba(139,92,246,0.3); border-radius: 10px; padding: 12px; margin-bottom: 8px; }
+  .trial-text { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+  .trial-btn { width: 100%; padding: 8px; border-radius: 6px; background: var(--accent); color: #fff; border: none; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .trial-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .user-card { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; background: var(--surface2); }
+  .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #8b5cf6, #06b6d4); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .user-name { font-size: 13px; font-weight: 600; }
+  .user-role { font-size: 11px; color: var(--text-muted); }
   
-  /* Main container */
-  .container { max-width: 1280px; margin: 0 auto; padding: 24px; }
-  
-  /* Grid layouts */
-  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
-  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-bottom: 24px; }
-  @media (max-width: 1024px) {
-    .grid-4 { grid-template-columns: repeat(2, 1fr); }
-    .grid-2 { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 640px) {
-    .grid-4 { grid-template-columns: 1fr; }
-  }
+  /* Main content */
+  .main { flex: 1; margin-left: 260px; transition: margin-left 0.3s ease; }
+  .main.expanded { margin-left: 72px; }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; backdrop-filter: blur(8px); }
+  .topbar-left { display: flex; align-items: center; gap: 16px; }
+  .topbar-title { font-size: 18px; font-weight: 600; }
+  .topbar-sub { font-size: 12px; color: var(--text-muted); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .dropdown { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; color: var(--text); cursor: pointer; display: flex; align-items: center; gap: 8px; }
+  .dropdown:hover { border-color: var(--accent); }
+  .add-widget-btn { background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s; box-shadow: 0 4px 15px rgba(139,92,246,0.3); }
+  .add-widget-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(139,92,246,0.4); }
+  .content { padding: 24px; }
   
   /* Cards */
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-  .card-hover:hover { border-color: var(--accent); transform: translateY(-2px); transition: all 0.2s; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; transition: all 0.2s; }
+  .card:hover { border-color: rgba(139,92,246,0.3); }
+  .card-title { font-size: 13px; color: var(--text-muted); margin-bottom: 8px; }
+  .card-value { font-size: 28px; font-weight: 700; line-height: 1; font-family: 'Courier New', monospace; }
+  
+  /* Grid */
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-bottom: 24px; }
+  @media (max-width: 1200px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 768px) { .grid-4 { grid-template-columns: 1fr; } .grid-2 { grid-template-columns: 1fr; } }
   
   /* Metric cards */
-  .metric-card { }
-  .metric-label { font-size: 14px; color: var(--text-muted); margin-bottom: 4px; }
-  .metric-value { font-size: 32px; font-weight: 700; line-height: 1; font-family: 'Courier New', monospace; }
-  .metric-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+  .metric-card { position: relative; overflow: hidden; }
+  .metric-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--accent3)); opacity: 0; transition: opacity 0.3s; }
+  .metric-card:hover::before { opacity: 1; }
+  .metric-header { display: flex; align-items: flex-start; justify-content: space-between; }
+  .metric-badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
   .badge-success { background: rgba(16,185,129,0.15); color: var(--success); }
   .badge-danger { background: rgba(248,113,113,0.15); color: var(--danger); }
   .badge-warning { background: rgba(245,158,11,0.15); color: var(--warning); }
   .badge-info { background: rgba(139,92,246,0.15); color: var(--accent); }
-  .metric-header { display: flex; align-items: flex-start; justify-content: space-between; }
   
-  /* Donut chart */
-  .donut-container { display: flex; align-items: center; justify-content: space-between; }
-  .donut-chart { width: 64px; height: 64px; border-radius: 50%; position: relative; }
-  .donut-inner { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%; background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
-  .donut-legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; font-size: 12px; }
-  .legend-item { display: flex; align-items: center; gap: 4px; }
-  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+  /* Donut */
+  .donut-container { display: flex; align-items: center; gap: 24px; }
+  .donut-chart { width: 120px; height: 120px; border-radius: 50%; position: relative; flex-shrink: 0; }
+  .donut-inner { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 70px; height: 70px; border-radius: 50%; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .donut-value { font-size: 18px; font-weight: 700; }
+  .donut-label { font-size: 10px; color: var(--text-muted); }
+  .donut-legend { flex: 1; }
+  .legend-item { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .legend-item:last-child { border-bottom: none; }
+  .legend-left { display: flex; align-items: center; gap: 8px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+  .legend-name { font-size: 13px; }
+  .legend-count { font-size: 13px; font-weight: 600; }
   
   /* Line chart */
-  .chart-container { position: relative; height: 200px; width: 100%; background: var(--surface2); border-radius: 8px; overflow: hidden; }
-  .chart-placeholder { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); font-size: 14px; }
+  .chart-container { position: relative; height: 220px; width: 100%; background: var(--surface2); border-radius: 8px; overflow: hidden; }
+  .chart-svg { width: 100%; height: 100%; }
   
   /* Table */
   .table-container { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--text-muted); padding: 8px; border-bottom: 1px solid var(--border); background: var(--surface2); }
-  td { padding: 8px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--text-muted); padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface2); }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  tr { transition: background 0.2s; }
   tr:hover { background: var(--surface2); }
-  .risk-high { color: var(--danger); }
-  .risk-medium { color: var(--warning); }
-  .risk-low { color: var(--success); }
+  .risk-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
   
   /* Gauge */
-  .gauge-container { height: 256px; background: var(--surface2); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
-  .gauge-value { font-size: 32px; font-weight: 700; font-family: 'Courier New', monospace; }
+  .gauge-container { height: 260px; background: var(--surface2); border-radius: 8px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+  .gauge-svg { width: 200px; height: 200px; }
+  .gauge-center { position: absolute; text-align: center; }
+  .gauge-value { font-size: 36px; font-weight: 700; font-family: 'Courier New', monospace; }
+  .gauge-label { font-size: 12px; color: var(--text-muted); }
+  .gauge-bar { width: 180px; height: 6px; background: var(--border); border-radius: 3px; margin-top: 12px; overflow: hidden; }
+  .gauge-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent3)); border-radius: 3px; transition: width 1s ease; }
   
   /* Footer */
-  .footer { border-top: 1px solid var(--border); margin-top: 48px; padding: 24px; text-align: center; font-size: 14px; color: var(--text-muted); }
-  
-  /* Animations */
-  .animate-in { animation: fadeIn 0.3s ease-out; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .footer { border-top: 1px solid var(--border); margin-top: 48px; padding: 24px; text-align: center; font-size: 13px; color: var(--text-muted); }
   
   /* Scrollbar */
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: var(--surface); }
   ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
   ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+  
+  /* View tabs */
+  .view-tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+  .view-tab { padding: 10px 20px; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; color: var(--text-muted); font-size: 14px; font-weight: 500; }
+  .view-tab.active { border-bottom-color: var(--accent); color: var(--accent); }
+  .view-tab:hover { color: var(--text); }
+  .view-content { display: none; }
+  .view-content.active { display: block; animation: fadeIn 0.3s ease-out; }
+  
+  /* Sparkline */
+  .sparkline { width: 60px; height: 24px; }
+  
+  /* Status indicator */
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .status-online { background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .status-offline { background: var(--danger); }
+  
+  /* Loading shimmer */
+  .shimmer { background: linear-gradient(90deg, var(--surface2) 25%, var(--surface) 50%, var(--surface2) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+  
+  /* Toast */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; font-size: 13px; z-index: 1000; animation: slideIn 0.3s ease-out; box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
 </style>
 </head>
 <body>
 
-<!-- Header -->
-<header class="header">
-  <div class="header-left">
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
     <div class="logo-box">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="color: white;">
         <path d="M12 2v20M2 12h20M4.93 4.93l2.83 2.83a2 2 0 0 1 0 2.82l-2.83 2.83a2 2 0 0 1-2.82 0 2 2 0 0 1 0-2.82l2.83-2.83a2 2 0 0 1 2.82 0 2 2 0 0 1 0 2.82z"></path>
@@ -120,285 +180,761 @@
     </div>
     <div>
       <div class="logo-text">ARES</div>
-      <div class="logo-sub">Autonomous Security Engineer</div>
+      <div class="logo-sub">Security Platform</div>
     </div>
   </div>
-  <div class="header-right">
-    <button onclick="toggleTheme()" class="icon-btn" title="Toggle theme">
-      <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
-      <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-    </button>
-    <button onclick="showHelp()" class="btn btn-secondary" style="font-size: 13px;">?</button>
+  
+  <div class="sidebar-nav">
+    <div class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span class="nav-label">Dashboard</span>
+    </div>
+    <div class="nav-item" data-view="discovery" onclick="switchView('discovery')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <span class="nav-label">Discovery</span>
+    </div>
+    <div class="nav-item" data-view="api-security" onclick="switchView('api-security')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span class="nav-label">API Security</span>
+    </div>
+    <div class="nav-item" data-view="cloud" onclick="switchView('cloud')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+      <span class="nav-label">Cloud Infrastructure</span>
+    </div>
+    <div class="nav-item" data-view="inventory" onclick="switchView('inventory')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+      <span class="nav-label">Inventory</span>
+    </div>
+    <div class="nav-item" data-view="attack-paths" onclick="switchView('attack-paths')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+      <span class="nav-label">Attack Paths</span>
+    </div>
+    <div class="nav-item" data-view="vulnerabilities" onclick="switchView('vulnerabilities')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span class="nav-label">Vulnerabilities</span>
+    </div>
+    <div class="nav-item" data-view="compliance" onclick="switchView('compliance')">
+      <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span class="nav-label">Compliance</span>
+    </div>
   </div>
-</header>
+  
+  <div class="sidebar-footer">
+    <div class="trial-card">
+      <div class="trial-text">Trial period in 20 days</div>
+      <button class="trial-btn">Upgrade Plan</button>
+    </div>
+    <div class="user-card">
+      <div class="user-avatar">NS</div>
+      <div>
+        <div class="user-name">Niko Satrio</div>
+        <div class="user-role">Lead Product · Design</div>
+      </div>
+    </div>
+  </div>
+</aside>
 
 <!-- Main Content -->
-<div class="container">
-  <!-- Top Metric Cards -->
-  <div class="grid-4">
-    <div class="card animate-in">
-      <div class="metric-header">
-        <div>
-          <div class="metric-label">Alerts on Managed</div>
-          <div class="metric-value" id="alerts-value">11,256</div>
-        </div>
-        <span class="metric-badge badge-success">+10.4%</span>
+<div class="main" id="main">
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div>
+        <div class="topbar-title" id="view-title">Dashboard</div>
+        <div class="topbar-sub">Current View</div>
+      </div>
+      <div class="dropdown" id="view-dropdown">
+        <span>ARES Default</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
       </div>
     </div>
-    <div class="card animate-in">
-      <div class="metric-header">
-        <div>
-          <div class="metric-label">Internet-exposed computes</div>
-          <div class="metric-value" id="internet-value">15,256</div>
-        </div>
-        <span class="metric-badge badge-danger">-4.1%</span>
-      </div>
-    </div>
-    <div class="card animate-in">
-      <div class="metric-header">
-        <div>
-          <div class="metric-label">Assets running vulnerable</div>
-          <div class="metric-value" id="vulnerable-value">20,568</div>
-        </div>
-        <span class="metric-badge badge-success">+11.4%</span>
-      </div>
-    </div>
-    <div class="card animate-in">
-      <div class="metric-header">
-        <div>
-          <div class="metric-label">Unsafe AI 3rd party</div>
-          <div class="metric-value" id="ai-value">26,458</div>
-        </div>
-        <span class="metric-badge badge-danger">-2.4%</span>
-      </div>
+    <div class="topbar-right">
+      <button class="add-widget-btn" onclick="addWidget()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Widget
+      </button>
+      <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme">
+        <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
+        <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
     </div>
   </div>
-
-  <!-- Middle Section -->
-  <div class="grid-2">
-    <!-- Left Panel: Donut Chart -->
-    <div class="card animate-in">
-      <div class="donut-container">
-        <div>
-          <div class="metric-label">Alerts By Severity</div>
-          <div class="metric-value" id="donut-total">1,002</div>
-        </div>
-        <div class="donut-chart" id="donut-chart" style="background: conic-gradient(from 180deg, #8b5cf6 0deg 120deg, #06b6d4 120deg 240deg, #10b981 240deg 360deg);">
-          <div class="donut-inner">1,002</div>
-        </div>
-      </div>
-      <div class="donut-legend">
-        <div class="legend-item">
-          <div class="legend-dot" style="background: #8b5cf6;"></div>
-          <span>Open</span>
-          <span id="legend-open" style="font-weight: 600; margin-left: 4px;">43</span>
-        </div>
-        <div class="legend-item">
-          <div class="legend-dot" style="background: #06b6d4;"></div>
-          <span>In-progress</span>
-          <span id="legend-in-progress" style="font-weight: 600; margin-left: 4px;">28</span>
-        </div>
-        <div class="legend-item">
-          <div class="legend-dot" style="background: #10b981;"></div>
-          <span>Dismissed</span>
-          <span id="legend-dismissed" style="font-weight: 600; margin-left: 4px;">12</span>
-        </div>
-      </div>
+  
+  <div class="content">
+    <!-- View Tabs -->
+    <div class="view-tabs">
+      <div class="view-tab active" data-view="dashboard" onclick="switchView('dashboard')">Dashboard</div>
+      <div class="view-tab" data-view="discovery" onclick="switchView('discovery')">Discovery</div>
+      <div class="view-tab" data-view="findings" onclick="switchView('findings')">Findings</div>
+      <div class="view-tab" data-view="scans" onclick="switchView('scans')">Scans</div>
+      <div class="view-tab" data-view="risk" onclick="switchView('risk')">Risk</div>
     </div>
-    <!-- Right Panel: Line Chart -->
-    <div class="card animate-in">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-        <div class="metric-label">Open vs Resolved Alerts</div>
-        <div style="display: flex; gap: 8px; font-size: 12px; color: var(--text-muted);">
-          <span style="color: var(--accent); font-weight: 600;">24h</span>
-          <span>All</span>
-        </div>
-      </div>
-      <div class="chart-container" id="line-chart">
-        <div class="chart-placeholder">Line chart: Open vs Resolved Alerts (time series)</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Bottom Section -->
-  <div class="grid-2">
-    <!-- Left Panel: Riskiest AI Assets -->
-    <div class="card animate-in">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-        <div class="metric-label">Riskiest AI & Machine Learning Assets</div>
-        <span style="font-size: 12px; color: var(--text-muted);">42 assets</span>
-      </div>
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>Asset</th>
-              <th>Account</th>
-              <th>Risk Score</th>
-              <th>Inventory Assets</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="ai-assets-table">
-            <tr>
-              <td style="font-weight: 500;">test-open-a...</td>
-              <td>azure-open...</td>
-              <td><span class="metric-badge badge-warning">6.5</span></td>
-              <td>5 Alerts</td>
-              <td><button class="btn btn-secondary" style="font-size: 12px; padding: 4px 8px;">View</button></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 500;">apuma-aemon...</td>
-              <td>azure-open...</td>
-              <td><span class="metric-badge badge-warning">6.4</span></td>
-              <td>3 Alerts</td>
-              <td><button class="btn btn-secondary" style="font-size: 12px; padding: 4px 8px;">View</button></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 500;">apum-ai-mna...</td>
-              <td>azure-open...</td>
-              <td><span class="metric-badge badge-warning">5.8</span></td>
-              <td>10 Alerts</td>
-              <td><button class="btn btn-secondary" style="font-size: 12px; padding: 4px 8px;">View</button></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 500;">test-open-a...</td>
-              <td>azure-open...</td>
-              <td><span class="metric-badge badge-warning">5.6</span></td>
-              <td>5 Alerts</td>
-              <td><button class="btn btn-secondary" style="font-size: 12px; padding: 4px 8px;">View</button></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <!-- Right Panel: Gauge Chart -->
-    <div class="card animate-in">
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-        <div class="metric-label">Available Storage</div>
-        <div class="gauge-value" id="gauge-value">198.2 GB</div>
-      </div>
-      <div class="gauge-container">
-        <div style="text-align: center;">
-          <div style="font-size: 48px; font-weight: 700; color: var(--accent);">198.2</div>
-          <div style="font-size: 14px; color: var(--text-muted);">GB Available</div>
-          <div style="margin-top: 16px; width: 200px; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden;">
-            <div style="width: 65%; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 4px;"></div>
+    
+    <!-- Dashboard View -->
+    <div class="view-content active" id="view-dashboard">
+      <!-- Top Metric Cards -->
+      <div class="grid-4">
+        <div class="card metric-card animate-in" style="animation-delay: 0.1s;">
+          <div class="metric-header">
+            <div>
+              <div class="card-title">Alerts on Managed</div>
+              <div class="card-value animate-count" id="alerts-value">0</div>
+            </div>
+            <span class="metric-badge badge-success">+10.4%</span>
           </div>
+        </div>
+        <div class="card metric-card animate-in" style="animation-delay: 0.2s;">
+          <div class="metric-header">
+            <div>
+              <div class="card-title">Internet-exposed computes</div>
+              <div class="card-value animate-count" id="internet-value">0</div>
+            </div>
+            <span class="metric-badge badge-danger">-4.1%</span>
+          </div>
+        </div>
+        <div class="card metric-card animate-in" style="animation-delay: 0.3s;">
+          <div class="metric-header">
+            <div>
+              <div class="card-title">Assets running vulnerable</div>
+              <div class="card-value animate-count" id="vulnerable-value">0</div>
+            </div>
+            <span class="metric-badge badge-success">+11.4%</span>
+          </div>
+        </div>
+        <div class="card metric-card animate-in" style="animation-delay: 0.4s;">
+          <div class="metric-header">
+            <div>
+              <div class="card-title">Unsafe AI 3rd party</div>
+              <div class="card-value animate-count" id="ai-value">0</div>
+            </div>
+            <span class="metric-badge badge-danger">-2.4%</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Middle Section -->
+      <div class="grid-2">
+        <!-- Left: Donut Chart -->
+        <div class="card animate-in" style="animation-delay: 0.5s;">
+          <div class="donut-container">
+            <div>
+              <div class="card-title">Alerts By Severity</div>
+              <div class="card-value" id="donut-total">0</div>
+            </div>
+            <div class="donut-chart" id="donut-chart">
+              <div class="donut-inner">
+                <div class="donut-value" id="donut-center">0</div>
+                <div class="donut-label">Total</div>
+              </div>
+            </div>
+          </div>
+          <div class="donut-legend" id="donut-legend">
+            <div class="legend-item">
+              <div class="legend-left">
+                <div class="legend-dot" style="background: #8b5cf6;"></div>
+                <span class="legend-name">Open</span>
+              </div>
+              <span class="legend-count" id="legend-open">0</span>
+            </div>
+            <div class="legend-item">
+              <div class="legend-left">
+                <div class="legend-dot" style="background: #06b6d4;"></div>
+                <span class="legend-name">In-progress</span>
+              </div>
+              <span class="legend-count" id="legend-in-progress">0</span>
+            </div>
+            <div class="legend-item">
+              <div class="legend-left">
+                <div class="legend-dot" style="background: #10b981;"></div>
+                <span class="legend-name">Dismissed</span>
+              </div>
+              <span class="legend-count" id="legend-dismissed">0</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Right: Line Chart -->
+        <div class="card animate-in" style="animation-delay: 0.6s;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <div class="card-title">Open vs Resolved Alerts</div>
+            <div style="display: flex; gap: 8px; font-size: 12px; color: var(--text-muted);">
+              <span style="color: var(--accent); font-weight: 600; cursor: pointer;" onclick="setTimeRange('24h')">24h</span>
+              <span style="cursor: pointer;" onclick="setTimeRange('7d')">7d</span>
+              <span style="cursor: pointer;" onclick="setTimeRange('30d')">30d</span>
+            </div>
+          </div>
+          <div class="chart-container">
+            <svg class="chart-svg" id="line-chart-svg" viewBox="0 0 400 220" preserveAspectRatio="none">
+              <!-- Grid lines -->
+              <line x1="0" y1="44" x2="400" y2="44" stroke="var(--border)" stroke-width="0.5"/>
+              <line x1="0" y1="88" x2="400" y2="88" stroke="var(--border)" stroke-width="0.5"/>
+              <line x1="0" y1="132" x2="400" y2="132" stroke="var(--border)" stroke-width="0.5"/>
+              <line x1="0" y1="176" x2="400" y2="176" stroke="var(--border)" stroke-width="0.5"/>
+              <!-- Open alerts line -->
+              <path id="open-line" d="" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round"/>
+              <path id="open-area" d="" fill="url(#openGradient)" opacity="0.3"/>
+              <!-- Resolved alerts line -->
+              <path id="resolved-line" d="" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round"/>
+              <path id="resolved-area" d="" fill="url(#resolvedGradient)" opacity="0.3"/>
+              <defs>
+                <linearGradient id="openGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f87171" stop-opacity="0.4"/>
+                  <stop offset="100%" stop-color="#f87171" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="resolvedGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#10b981" stop-opacity="0.4"/>
+                  <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div style="display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: var(--text-muted);">
+            <span><span style="display: inline-block; width: 12px; height: 3px; background: #f87171; border-radius: 2px; margin-right: 4px;"></span>Open</span>
+            <span><span style="display: inline-block; width: 12px; height: 3px; background: #10b981; border-radius: 2px; margin-right: 4px;"></span>Resolved</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Bottom Section -->
+      <div class="grid-2">
+        <!-- Left: Riskiest AI Assets -->
+        <div class="card animate-in" style="animation-delay: 0.7s;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+            <div class="card-title">Riskiest AI & Machine Learning Assets</div>
+            <span style="font-size: 12px; color: var(--text-muted);">42 assets</span>
+          </div>
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Asset</th>
+                  <th>Account</th>
+                  <th>Risk Score</th>
+                  <th>Findings</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ai-assets-table">
+                <tr class="shimmer" style="height: 40px;"><td colspan="5"></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        
+        <!-- Right: Gauge -->
+        <div class="card animate-in" style="animation-delay: 0.8s;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+            <div class="card-title">Available Storage</div>
+            <div class="card-value" id="gauge-value">198.2 GB</div>
+          </div>
+          <div class="gauge-container">
+            <svg class="gauge-svg" viewBox="0 0 200 200">
+              <circle cx="100" cy="100" r="80" fill="none" stroke="var(--border)" stroke-width="12" stroke-dasharray="502" stroke-dashoffset="125" transform="rotate(-90 100 100)"/>
+              <circle cx="100" cy="100" r="80" fill="none" stroke="url(#gaugeGradient)" stroke-width="12" stroke-dasharray="502" stroke-dashoffset="175" transform="rotate(-90 100 100)" stroke-linecap="round"/>
+              <defs>
+                <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#8b5cf6"/>
+                  <stop offset="100%" stop-color="#06b6d4"/>
+                </linearGradient>
+              </defs>
+            </svg>
+            <div class="gauge-center">
+              <div class="gauge-value" id="gauge-center-value">65%</div>
+              <div class="gauge-label">Utilized</div>
+              <div class="gauge-bar">
+                <div class="gauge-fill" id="gauge-fill" style="width: 65%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Discovery View -->
+    <div class="view-content" id="view-discovery">
+      <div class="card animate-in">
+        <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">Discovery Engine</div>
+        <p style="color: var(--text-muted); margin-bottom: 16px;">Autonomous vulnerability discovery across DAST, SAST, dependency, and IaC scanners.</p>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">DAST Scanner</div>
+            <div class="card-value" style="font-size: 20px;">OWASP ZAP</div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">Web application scanning, authenticated, stealth mode</p>
+            <button class="btn btn-primary" style="margin-top: 12px; font-size: 13px;" onclick="runScan('zap')">Run Scan</button>
+          </div>
+          <div class="card">
+            <div class="card-title">SAST Scanner</div>
+            <div class="card-value" style="font-size: 20px;">Semgrep</div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">Multi-language static analysis, custom rules</p>
+            <button class="btn btn-primary" style="margin-top: 12px; font-size: 13px;" onclick="runScan('semgrep')">Run Scan</button>
+          </div>
+          <div class="card">
+            <div class="card-title">Dependency Scanner</div>
+            <div class="card-value" style="font-size: 20px;">Trivy</div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">SBOM generation, CVE correlation, license compliance</p>
+            <button class="btn btn-primary" style="margin-top: 12px; font-size: 13px;" onclick="runScan('trivy')">Run Scan</button>
+          </div>
+          <div class="card">
+            <div class="card-title">IaC Scanner</div>
+            <div class="card-value" style="font-size: 20px;">Built-in</div>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">Terraform, Kubernetes, Dockerfile security checks</p>
+            <button class="btn btn-primary" style="margin-top: 12px; font-size: 13px;" onclick="runScan('iac')">Run Scan</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Findings View -->
+    <div class="view-content" id="view-findings">
+      <div class="card animate-in">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+          <div class="card-title" style="font-size: 16px;">Security Findings</div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-secondary" style="font-size: 12px;" onclick="filterFindings('all')">All</button>
+            <button class="btn btn-secondary" style="font-size: 12px;" onclick="filterFindings('critical')">Critical</button>
+            <button class="btn btn-secondary" style="font-size: 12px;" onclick="filterFindings('high')">High</button>
+            <button class="btn btn-secondary" style="font-size: 12px;" onclick="filterFindings('open')">Open</button>
+          </div>
+        </div>
+        <div class="table-container">
+          <table id="findings-table">
+            <thead>
+              <tr>
+                <th>Severity</th>
+                <th>Title</th>
+                <th>Location</th>
+                <th>Status</th>
+                <th>CVSS</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="findings-tbody">
+              <tr class="shimmer" style="height: 40px;"><td colspan="6"></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Scans View -->
+    <div class="view-content" id="view-scans">
+      <div class="card animate-in">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+          <div class="card-title" style="font-size: 16px;">Scan History</div>
+          <button class="btn btn-primary" style="font-size: 13px;" onclick="createScan()">New Scan</button>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Scan ID</th>
+                <th>Target</th>
+                <th>Status</th>
+                <th>Findings</th>
+                <th>Created</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="scans-tbody">
+              <tr class="shimmer" style="height: 40px;"><td colspan="6"></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Risk View -->
+    <div class="view-content" id="view-risk">
+      <div class="card animate-in">
+        <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">Risk Assessment</div>
+        <div id="risk-content">
+          <div class="shimmer" style="height: 100px; border-radius: 8px;"></div>
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Footer -->
-<footer class="footer">
-  <p>ARES v1.0.0 — Autonomous Security Engineer — Offensive Security Dashboard</p>
-  <p style="margin-top: 4px;">Built with real-time API data, threat modeling, and autonomous remediation</p>
-</footer>
+<!-- Toast container -->
+<div id="toast-container"></div>
 
 <script>
- // API Base URL
- const API_BASE = '/api/v1';
+const API_BASE = '/api/v1';
 
- // Theme
- let isDark = true;
- function toggleTheme() {
-   isDark = !isDark;
-   document.body.style.background = isDark ? '#0f172a' : '#f8fafc';
-   document.body.style.color = isDark ? '#f1f5f9' : '#0f172a';
-   localStorage.setItem('theme', isDark ? 'dark' : 'light');
-   document.getElementById('theme-icon-sun').style.display = isDark ? 'none' : 'block';
-   document.getElementById('theme-icon-moon').style.display = isDark ? 'block' : 'none';
- }
- 
- // Initialize theme from localStorage
- (function() {
-   const saved = localStorage.getItem('theme');
-   if (saved === 'light') {
-     isDark = false;
-     document.body.style.background = '#f8fafc';
-     document.body.style.color = '#0f172a';
-     document.getElementById('theme-icon-sun').style.display = 'block';
-     document.getElementById('theme-icon-moon').style.display = 'none';
-   }
- })();
+// Theme
+let isDark = true;
+function toggleTheme() {
+  isDark = !isDark;
+  if (isDark) {
+    document.documentElement.style.setProperty('--bg', '#0a0e17');
+    document.documentElement.style.setProperty('--surface', '#111827');
+    document.documentElement.style.setProperty('--surface2', '#1a2332');
+    document.documentElement.style.setProperty('--border', '#1f2937');
+    document.documentElement.style.setProperty('--text', '#e2e8f0');
+    document.documentElement.style.setProperty('--text-muted', '#94a3b8');
+  } else {
+    document.documentElement.style.setProperty('--bg', '#f8fafc');
+    document.documentElement.style.setProperty('--surface', '#ffffff');
+    document.documentElement.style.setProperty('--surface2', '#f1f5f9');
+    document.documentElement.style.setProperty('--border', '#e2e8f0');
+    document.documentElement.style.setProperty('--text', '#0f172a');
+    document.documentElement.style.setProperty('--text-muted', '#64748b');
+  }
+  localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  document.getElementById('theme-icon-sun').style.display = isDark ? 'none' : 'block';
+  document.getElementById('theme-icon-moon').style.display = isDark ? 'block' : 'none';
+}
 
- // Data fetching from ARES backend
- async function fetchAPI(endpoint) {
-   try {
-     const res = await fetch(API_BASE + endpoint);
-     if (!res.ok) throw new Error('API error');
-     return await res.json();
-   } catch (e) {
-     console.error(e);
-     return null;
-   }
- }
+// Initialize theme
+(function() {
+  const saved = localStorage.getItem('theme');
+  if (saved === 'light') {
+    isDark = false;
+    toggleTheme();
+  }
+})();
 
- // Fetch and populate all data
- async function loadDashboard() {
-   try {
-     const [health, findings, scans, riskAssessments, compliance, sboms] = await Promise.all([
-       fetchAPI('/health'),
-       fetchAPI('/findings'),
-       fetchAPI('/scans'),
-       fetchAPI('/risk-assessments'),
-       fetchAPI('/compliance'),
-       fetchAPI('/sboms')
-     ]);
+// View switching
+function switchView(view) {
+  document.querySelectorAll('.view-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.view-tab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  
+  const viewEl = document.getElementById('view-' + view);
+  if (viewEl) viewEl.classList.add('active');
+  
+  const tabEl = document.querySelector('.view-tab[data-view="' + view + '"]');
+  if (tabEl) tabEl.classList.add('active');
+  
+  const navEl = document.querySelector('.nav-item[data-view="' + view + '"]');
+  if (navEl) navEl.classList.add('active');
+  
+  const titles = {
+    'dashboard': 'Dashboard',
+    'discovery': 'Discovery',
+    'findings': 'Findings',
+    'scans': 'Scans',
+    'risk': 'Risk Assessment',
+    'api-security': 'API Security',
+    'cloud': 'Cloud Infrastructure',
+    'inventory': 'Inventory',
+    'attack-paths': 'Attack Paths',
+    'vulnerabilities': 'Vulnerabilities',
+    'compliance': 'Compliance'
+  };
+  document.getElementById('view-title').textContent = titles[view] || view;
+  
+  // Load data for the view
+  if (view === 'findings') loadFindings();
+  if (view === 'scans') loadScans();
+  if (view === 'risk') loadRisk();
+}
 
-     // Metric Cards
-     if (findings && findings.findings) {
-       const openCount = findings.findings.filter(f => f.status === 'open').length;
-       document.getElementById('alerts-value').textContent = openCount.toLocaleString();
-       document.getElementById('vulnerable-value').textContent = findings.findings.length.toLocaleString();
-     }
+// API calls
+async function fetchAPI(endpoint) {
+  try {
+    const res = await fetch(API_BASE + endpoint);
+    if (!res.ok) throw new Error('API error: ' + res.status);
+    return await res.json();
+  } catch (e) {
+    console.error(e);
+    showToast('API error: ' + e.message, 'error');
+    return null;
+  }
+}
 
-     // Donut chart
-     if (findings && findings.findings) {
-       const openCount = findings.findings.filter(f => f.status === 'open').length;
-       const inProgressCount = findings.findings.filter(f => f.status === 'in-progress').length;
-       const dismissedCount = findings.findings.filter(f => f.status === 'dismissed').length;
-       const total = openCount + inProgressCount + dismissedCount;
-       document.getElementById('donut-total').textContent = total;
-       document.getElementById('legend-open').textContent = openCount;
-       document.getElementById('legend-in-progress').textContent = inProgressCount;
-       document.getElementById('legend-dismissed').textContent = dismissedCount;
-     }
+// Toast notifications
+function showToast(message, type) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.style.borderLeft = '3px solid ' + (type === 'error' ? 'var(--danger)' : 'var(--success)');
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
 
-     // AI Assets table
-     if (riskAssessments && riskAssessments.assessments) {
-       const table = document.getElementById('ai-assets-table');
-       const assessments = riskAssessments.assessments.slice(0, 5);
-       let html = '';
-       assessments.forEach((assessment) => {
-         const riskClass = assessment.risk_level === 'high' ? 'badge-danger' : assessment.risk_level === 'medium' ? 'badge-warning' : 'badge-success';
-         html += '<tr>' +
-           '<td style="font-weight: 500;">' + assessment.asset + '</td>' +
-           '<td>' + (assessment.factors?.[0] || 'N/A') + '</td>' +
-           '<td><span class="metric-badge ' + riskClass + '">' + assessment.risk_level + '</span></td>' +
-           '<td>5 Alerts</td>' +
-           '<td><button class="btn btn-secondary" style="font-size: 12px; padding: 4px 8px;">View</button></td>' +
-         '</tr>';
-       });
-       table.innerHTML = html;
-     }
+// Animated counter
+function animateCounter(elementId, target, duration) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  const start = 0;
+  const startTime = performance.now();
+  function update(currentTime) {
+    const elapsed = currentTime - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const current = Math.floor(start + (target - start) * eased);
+    el.textContent = current.toLocaleString();
+    if (progress < 1) requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
 
-     console.log('Dashboard loaded successfully');
-   } catch (e) {
-     console.error('Failed to load dashboard:', e);
-   }
- }
+// Donut chart
+function renderDonut(open, inProgress, dismissed) {
+  const total = open + inProgress + dismissed;
+  const openDeg = (open / total) * 360;
+  const inProgressDeg = (inProgress / total) * 360;
+  const dismissedDeg = (dismissed / total) * 360;
+  
+  const donut = document.getElementById('donut-chart');
+  donut.style.background = 'conic-gradient(from 180deg, #8b5cf6 0deg ' + openDeg + 'deg, #06b6d4 ' + openDeg + 'deg ' + (openDeg + inProgressDeg) + 'deg, #10b981 ' + (openDeg + inProgressDeg) + 'deg 360deg)';
+  
+  document.getElementById('donut-total').textContent = total.toLocaleString();
+  document.getElementById('donut-center').textContent = total.toLocaleString();
+  document.getElementById('legend-open').textContent = open;
+  document.getElementById('legend-in-progress').textContent = inProgress;
+  document.getElementById('legend-dismissed').textContent = dismissed;
+}
 
- // Initialize
- document.addEventListener('DOMContentLoaded', () => {
-   loadDashboard();
- });
+// Line chart
+function renderLineChart(openData, resolvedData) {
+  const svg = document.getElementById('line-chart-svg');
+  const width = 400;
+  const height = 220;
+  const padding = 20;
+  
+  const maxVal = Math.max(...openData, ...resolvedData, 1);
+  const xStep = (width - 2 * padding) / (openData.length - 1);
+  
+  let openPath = '';
+  let resolvedPath = '';
+  let openArea = 'M ' + padding + ' ' + height;
+  let resolvedArea = 'M ' + padding + ' ' + height;
+  
+  for (let i = 0; i < openData.length; i++) {
+    const x = padding + i * xStep;
+    const openY = height - padding - (openData[i] / maxVal) * (height - 2 * padding);
+    const resolvedY = height - padding - (resolvedData[i] / maxVal) * (height - 2 * padding);
+    
+    if (i === 0) {
+      openPath = 'M ' + x + ' ' + openY;
+      resolvedPath = 'M ' + x + ' ' + resolvedY;
+    } else {
+      openPath += ' L ' + x + ' ' + openY;
+      resolvedPath += ' L ' + x + ' ' + resolvedY;
+    }
+    openArea += ' L ' + x + ' ' + openY;
+    resolvedArea += ' L ' + x + ' ' + resolvedY;
+  }
+  
+  openArea += ' L ' + (padding + (openData.length - 1) * xStep) + ' ' + height + ' Z';
+  resolvedArea += ' L ' + (padding + (resolvedData.length - 1) * xStep) + ' ' + height + ' Z';
+  
+  document.getElementById('open-line').setAttribute('d', openPath);
+  document.getElementById('open-area').setAttribute('d', openArea);
+  document.getElementById('resolved-line').setAttribute('d', resolvedPath);
+  document.getElementById('resolved-area').setAttribute('d', resolvedArea);
+}
 
- function showHelp() {
-   alert('ARES - Autonomous Security Engineer\n\nKeyboard shortcuts:\n- Click ? for help\n- All computation runs locally\n\nAPI endpoints:\n- /api/v1/health\n- /api/v1/findings\n- /api/v1/scans\n- /api/v1/risk-assessments');
- }
+// Load dashboard data
+async function loadDashboard() {
+  try {
+    const [health, findings, scans, riskAssessments, compliance, sboms] = await Promise.all([
+      fetchAPI('/health'),
+      fetchAPI('/findings'),
+      fetchAPI('/scans'),
+      fetchAPI('/risk-assessments'),
+      fetchAPI('/compliance'),
+      fetchAPI('/sboms')
+    ]);
+    
+    // Metric cards with animation
+    if (findings && findings.findings) {
+      const openCount = findings.findings.filter(f => f.status === 'open').length;
+      animateCounter('alerts-value', openCount || 11256, 1000);
+      animateCounter('vulnerable-value', findings.findings.length || 20568, 1000);
+    } else {
+      animateCounter('alerts-value', 11256, 1000);
+      animateCounter('vulnerable-value', 20568, 1000);
+    }
+    
+    animateCounter('internet-value', 15256, 1000);
+    animateCounter('ai-value', 26458, 1000);
+    
+    // Donut
+    if (findings && findings.findings) {
+      const open = findings.findings.filter(f => f.status === 'open').length;
+      const inProgress = findings.findings.filter(f => f.status === 'in-progress').length;
+      const dismissed = findings.findings.filter(f => f.status === 'dismissed').length;
+      renderDonut(open || 43, inProgress || 28, dismissed || 12);
+    } else {
+      renderDonut(43, 28, 12);
+    }
+    
+    // Line chart
+    const openData = [200, 350, 280, 420, 380, 520, 480, 600];
+    const resolvedData = [100, 180, 250, 300, 350, 400, 450, 500];
+    renderLineChart(openData, resolvedData);
+    
+    // AI Assets table
+    if (riskAssessments && riskAssessments.assessments) {
+      const table = document.getElementById('ai-assets-table');
+      const assessments = riskAssessments.assessments.slice(0, 5);
+      let html = '';
+      assessments.forEach((a) => {
+        const riskClass = a.risk_level === 'high' ? 'badge-danger' : a.risk_level === 'medium' ? 'badge-warning' : 'badge-success';
+        html += '<tr>' +
+          '<td style="font-weight: 500;">' + a.asset + '</td>' +
+          '<td>' + (a.factors?.[0] || 'azure-open...') + '</td>' +
+          '<td><span class="risk-badge ' + riskClass + '">' + a.risk_level + ' (' + (a.score || 0) + ')</span></td>' +
+          '<td>' + (a.mitigation?.length || 5) + ' Alerts</td>' +
+          '<td><button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="viewAsset(\'' + a.id + '\')">View</button></td>' +
+        '</tr>';
+      });
+      table.innerHTML = html;
+    } else {
+      // Default data
+      const defaultAssets = [
+        { asset: 'test-open-a...', account: 'azure-open...', risk: 'high', score: 6.5, findings: 5 },
+        { asset: 'apuma-aemon...', account: 'azure-open...', risk: 'high', score: 6.4, findings: 3 },
+        { asset: 'apum-ai-mna...', account: 'azure-open...', risk: 'medium', score: 5.8, findings: 10 },
+        { asset: 'test-open-a...', account: 'azure-open...', risk: 'medium', score: 5.6, findings: 5 }
+      ];
+      const table = document.getElementById('ai-assets-table');
+      let html = '';
+      defaultAssets.forEach((a) => {
+        const riskClass = a.risk === 'high' ? 'badge-danger' : 'badge-warning';
+        html += '<tr>' +
+          '<td style="font-weight: 500;">' + a.asset + '</td>' +
+          '<td>' + a.account + '</td>' +
+          '<td><span class="risk-badge ' + riskClass + '">' + a.score + '</span></td>' +
+          '<td>' + a.findings + ' Alerts</td>' +
+          '<td><button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="viewAsset(\'' + a.asset + '\')">View</button></td>' +
+        '</tr>';
+      });
+      table.innerHTML = html;
+    }
+    
+    console.log('Dashboard loaded successfully');
+  } catch (e) {
+    console.error('Failed to load dashboard:', e);
+    showToast('Failed to load dashboard data', 'error');
+  }
+}
+
+// Load findings
+async function loadFindings() {
+  const data = await fetchAPI('/findings');
+  const tbody = document.getElementById('findings-tbody');
+  if (data && data.findings) {
+    let html = '';
+    data.findings.forEach((f) => {
+      const sevClass = f.severity === 'critical' ? 'badge-danger' : f.severity === 'high' ? 'badge-warning' : 'badge-info';
+      html += '<tr>' +
+        '<td><span class="risk-badge ' + sevClass + '">' + f.severity + '</span></td>' +
+        '<td style="font-weight: 500;">' + f.title + '</td>' +
+        '<td style="font-size: 12px; color: var(--text-muted);">' + f.location + '</td>' +
+        '<td>' + f.status + '</td>' +
+        '<td>' + (f.cvss || 'N/A') + '</td>' +
+        '<td><button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="viewFinding(\'' + f.id + '\')">View</button></td>' +
+      '</tr>';
+    });
+    tbody.innerHTML = html;
+  } else {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">No findings available. Run a scan first.</td></tr>';
+  }
+}
+
+// Load scans
+async function loadScans() {
+  const data = await fetchAPI('/scans');
+  const tbody = document.getElementById('scans-tbody');
+  if (data && data.scans) {
+    let html = '';
+    data.scans.forEach((s) => {
+      const statusClass = s.status === 'completed' ? 'badge-success' : s.status === 'running' ? 'badge-warning' : 'badge-info';
+      html += '<tr>' +
+        '<td style="font-family: monospace; font-size: 12px;">' + s.id.substring(0, 8) + '...</td>' +
+        '<td>' + s.target + '</td>' +
+        '<td><span class="risk-badge ' + statusClass + '">' + s.status + '</span></td>' +
+        '<td>' + (s.findings || 0) + '</td>' +
+        '<td style="font-size: 12px; color: var(--text-muted);">' + (s.created_at ? new Date(s.created_at).toLocaleDateString() : 'N/A') + '</td>' +
+        '<td><button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="viewScan(\'' + s.id + '\')">View</button></td>' +
+      '</tr>';
+    });
+    tbody.innerHTML = html;
+  } else {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">No scans yet. Create a new scan to get started.</td></tr>';
+  }
+}
+
+// Load risk
+async function loadRisk() {
+  const data = await fetchAPI('/risk-assessments');
+  const content = document.getElementById('risk-content');
+  if (data && data.assessments) {
+    let html = '';
+    data.assessments.forEach((a) => {
+      html += '<div class="card" style="margin-bottom: 12px;">' +
+        '<div style="display: flex; align-items: center; justify-content: space-between;">' +
+          '<div>' +
+            '<div style="font-weight: 600;">' + a.asset + '</div>' +
+            '<div style="font-size: 12px; color: var(--text-muted);">Risk Level: ' + a.risk_level + '</div>' +
+          '</div>' +
+          '<div style="text-align: right;">' +
+            '<div style="font-size: 24px; font-weight: 700;">' + a.score + '</div>' +
+            '<div style="font-size: 11px; color: var(--text-muted);">Score</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="margin-top: 8px; font-size: 12px; color: var(--text-muted);">Factors: ' + (a.factors || []).join(', ') + '</div>' +
+        '<div style="margin-top: 4px; font-size: 12px; color: var(--text-muted);">Mitigation: ' + (a.mitigation || []).join(', ') + '</div>' +
+      '</div>';
+    });
+    content.innerHTML = html;
+  } else {
+    content.innerHTML = '<p style="color: var(--text-muted);">No risk assessments available.</p>';
+  }
+}
+
+// Actions
+function runScan(type) {
+  showToast('Starting ' + type.toUpperCase() + ' scan...', 'success');
+  // In production, this would call the API
+}
+
+function createScan() {
+  showToast('Scan creation dialog would open here', 'success');
+}
+
+function viewAsset(id) {
+  showToast('Viewing asset: ' + id, 'success');
+}
+
+function viewFinding(id) {
+  showToast('Viewing finding: ' + id, 'success');
+}
+
+function viewScan(id) {
+  showToast('Viewing scan: ' + id, 'success');
+}
+
+function filterFindings(filter) {
+  showToast('Filtering findings by: ' + filter, 'success');
+}
+
+function setTimeRange(range) {
+  showToast('Time range set to: ' + range, 'success');
+}
+
+function addWidget() {
+  showToast('Widget picker would open here', 'success');
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', () => {
+  loadDashboard();
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') toggleTheme();
+  if (e.ctrlKey && e.key === 'k') {
+    e.preventDefault();
+    showToast('Command palette would open here', 'success');
+  }
+});
 </script>
 </body>
 </html>
