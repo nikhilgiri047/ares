@@ -1,5 +1,10 @@
 # ARES – Autonomous Security Engineer
 
+[![CI](https://github.com/nikhilgiri047/ares/actions/workflows/ci.yml/badge.svg)](https://github.com/nikhilgiri047/ares/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
+[![Version](https://img.shields.io/badge/version-1.0.0-success.svg)](https://github.com/nikhilgiri047/ares/releases)
+
 **An end-to-end security platform that discovers vulnerabilities in authorized applications, investigates root causes, generates fixes, runs regression tests, and verifies remediation.**
 
 ```

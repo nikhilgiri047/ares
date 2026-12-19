@@ -53,7 +53,7 @@ class MLflowTracker:
         self.config = config or {}
         self.experiments: Dict[str, Experiment] = {}
         self.runs: Dict[str, Run] = {}
-        self.tracking_uri = config.get("tracking_uri", "http://localhost:5000")
+        self.tracking_uri = (config or {}).get("tracking_uri", "http://localhost:5000")
 
     def create_experiment(self, name: str, description: str = "") -> Experiment:
         """Create an experiment.

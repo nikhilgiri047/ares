@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional, Set
-from .context import RequestContext
+from .context import RequestContext, DeviceStatus, LocationRisk
 
 
 class Permission(str, Enum):
@@ -64,6 +64,7 @@ class Authorizer:
         self.config = config or {}
         self.policies: Dict[str, Policy] = {}
         self.user_permissions: Dict[str, Set[Permission]] = {}
+        self.user_policies: Dict[str, Set[str]] = {}
         self._load_default_policies()
 
     def _load_default_policies(self) -> None:
@@ -106,6 +107,17 @@ class Authorizer:
             self.user_permissions[user_id] = set()
         self.user_permissions[user_id].update(permissions)
 
+    def assign_policy(self, user_id: str, policy_id: str) -> None:
+        """Assign a policy to a user.
+
+        Args:
+            user_id: User ID
+            policy_id: Policy ID
+        """
+        if policy_id not in self.policies:
+            raise ValueError("Policy not found")
+        self.user_policies.setdefault(user_id, set()).add(policy_id)
+
     def authorize(self, context: RequestContext, required_permission: Permission) -> AuthzResult:
         """Authorize a request.
 
@@ -129,9 +141,10 @@ class Authorizer:
                 metadata={"method": "direct_permission"}
             )
 
-        # Check policies
-        for policy_id, policy in self.policies.items():
-            if required_permission in policy.permissions:
+        # Check policies assigned to this user
+        for policy_id in self.user_policies.get(context.user_id, set()):
+            policy = self.policies.get(policy_id)
+            if policy and required_permission in policy.permissions:
                 if self._evaluate_policy_conditions(policy, context):
                     evaluated_policies.append(policy_id)
                     return AuthzResult(
@@ -142,8 +155,9 @@ class Authorizer:
                         metadata={"method": "policy_grant"}
                     )
 
-        # Check device and location conditions
-        if self._check_device_trust(context) and self._check_location_risk(context):
+        # Low-risk permissions can be granted on a trusted device and safe location
+        if required_permission in (Permission.READ, Permission.SCAN) and \
+                self._check_device_trust(context) and self._check_location_risk(context):
             # Grant with lower confidence
             return AuthzResult(
                 allowed=True,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import AsyncGenerator
@@ -80,11 +81,16 @@ class Database:
         return _get_session()
 
 
+def default_db_path() -> Path:
+    """Database path from the ARES_DATABASE_PATH environment variable."""
+    return Path(os.environ.get("ARES_DATABASE_PATH", "ares.db"))
+
+
 @lru_cache()
 def get_database(db_path: Path | None = None) -> Database:
     """Get cached database instance."""
     if db_path is None:
-        db_path = Path("ares.db")
+        db_path = default_db_path()
     return Database(db_path)
 
 

@@ -1,9 +1,22 @@
 """Unit tests for Zero Trust module."""
 
-import pytest
-from src.ares.zero_trust.authenticator import Authenticator, AuthMethod, AuthResult
+from datetime import datetime, timezone
+
+from src.ares.zero_trust.authenticator import Authenticator
 from src.ares.zero_trust.authorizer import Authorizer, Permission
-from src.ares.zero_trust.trust_evaluator import TrustEvaluator, TrustLevel
+from src.ares.zero_trust.trust_evaluator import TrustEvaluator
+from src.ares.zero_trust.context import RequestContext
+
+
+def _context(user_id="user-1"):
+    return RequestContext(
+        user_id=user_id,
+        session_id="session-1",
+        request_id="request-1",
+        resource="scan",
+        action="create",
+        timestamp=datetime.now(timezone.utc),
+    )
 
 
 def test_authenticator_initialization():
@@ -16,12 +29,12 @@ def test_authenticate():
     """Test authentication."""
     authenticator = Authenticator()
     result = authenticator.authenticate(
-        user_id="user-1",
-        method=AuthMethod.MFA,
-        credentials={"password": "test", "otp": "123456"}
+        _context(),
+        {"password": "test", "totp_code": "123456"},
     )
     assert result.user_id == "user-1"
-    assert isinstance(result.success, bool)
+    assert result.success is True
+    assert result.confidence > 0
 
 
 def test_authorizer_initialization():
@@ -31,15 +44,21 @@ def test_authorizer_initialization():
 
 
 def test_check_permission():
-    """Test permission check."""
+    """Test permission checks for direct permissions, policies, and denials."""
     authorizer = Authorizer()
-    result = authorizer.check_permission(
-        user_id="user-1",
-        permission=Permission.SCAN_CREATE,
-        context={}
-    )
-    assert result.user_id == "user-1"
-    assert isinstance(result.granted, bool)
+    authorizer.assign_permissions("user-1", [Permission.SCAN])
+    granted = authorizer.authorize(_context("user-1"), Permission.SCAN)
+    assert granted.allowed is True
+
+    denied = authorizer.authorize(_context("user-1"), Permission.DELETE)
+    assert denied.allowed is False
+
+    # Unassigned policy must not grant access, assigned policy must.
+    assert authorizer.authorize(_context("user-2"), Permission.READ).allowed is False
+    authorizer.assign_policy("user-2", "analyst_policy")
+    allowed = authorizer.authorize(_context("user-2"), Permission.READ)
+    assert allowed.allowed is True
+    assert "analyst_policy" in allowed.evaluated_policies
 
 
 def test_trust_evaluator_initialization():
@@ -51,9 +70,6 @@ def test_trust_evaluator_initialization():
 def test_calculate_trust_score():
     """Test trust score calculation."""
     evaluator = TrustEvaluator()
-    score = evaluator.calculate_trust_score(
-        user_id="user-1",
-        context={"device_score": 0.9, "location_score": 0.8}
-    )
+    score = evaluator.evaluate_trust(_context())
     assert score.user_id == "user-1"
-    assert 0 <= score.score <= 1
+    assert 0 <= score.score <= 100

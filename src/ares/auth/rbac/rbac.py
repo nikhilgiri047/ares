@@ -40,7 +40,7 @@ class RBACManager:
         self.config = config or {}
         self.permission_manager = PermissionManager(config)
         self.role_manager = RoleManager(config)
-        self.access_requests: List[AccessRequest] = {}
+        self.access_requests: List[AccessRequest] = []
 
     def check_permission(self, user_id: str, resource_type: ResourceType,
                         action: Action) -> bool:

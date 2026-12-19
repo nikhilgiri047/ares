@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional
-from .context import RequestContext
+from .context import RequestContext, DeviceStatus, LocationRisk
 
 
 class AuthMethod(str, Enum):

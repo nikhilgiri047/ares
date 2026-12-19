@@ -1,7 +1,9 @@
 """ARES - Autonomous Security Engineer - Main Application Factory."""
 
 import asyncio
+from contextlib import asynccontextmanager
 from functools import lru_cache
+from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Request, Response
@@ -13,8 +15,8 @@ from starlette.responses import HTMLResponse, JSONResponse
 from starlette.types import ASGIApp, Scope, Receive, Send, Message
 
 from .config import get_settings
-from .db.database import Database
-from .api.v1 import router as api_router
+from .db.database import get_database
+from .api.v1 import router as api_router, seed_state
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -92,6 +94,16 @@ def create_app() -> FastAPI:
     Returns:
         Configured FastAPI application instance.
     """
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        """Initialize the database and seed persisted workspace state."""
+        db = get_database()
+        await db.init_db()
+        async with db.session_maker() as session:
+            await seed_state(session)
+        yield
+        await db.close()
+
     app = FastAPI(
         title="ARES - Autonomous Security Engineer",
         description="""
@@ -103,24 +115,8 @@ def create_app() -> FastAPI:
         docs_url="/api/docs",
         redoc_url="/api/redoc",
         openapi_url="/api/openapi.json",
+        lifespan=lifespan,
     )
-
-    # Database instance
-    db: Optional[Database] = None
-
-    @app.on_event("startup")
-    async def startup_event():
-        nonlocal db
-        # Initialize database
-        from pathlib import Path
-        db = Database(Path("ares.db"))
-        await db.init_db()
-
-    @app.on_event("shutdown")
-    async def shutdown_event():
-        nonlocal db
-        if db:
-            await db.close()
 
     # CORS for development (configure properly for production)
     app.add_middleware(

@@ -19,7 +19,7 @@ class AuditLogger:
 
     def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or {}
-        self.events: List[AuditEvent] = {}
+        self.events: List[AuditEvent] = []
         self.current_user: Optional[str] = None
         self.current_ip: Optional[str] = None
         self.current_user_agent: Optional[str] = None

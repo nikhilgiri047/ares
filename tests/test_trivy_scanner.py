@@ -261,8 +261,8 @@ class TestTrivyScannerConfidence:
             vulnerability, Severity.HIGH
         )
 
-        # HIGH base 0.7 + 0.2 (exploit) = 0.9 * 0.8 (no fix) = 0.72 -> 0.72
-        assert confidence == 0.7
+        # HIGH base 0.7 + 0.2 (exploit) = 0.9 * 0.8 (no fix) = 0.72
+        assert confidence == 0.72
 
 
 class TestTrivyScannerAttackVector:

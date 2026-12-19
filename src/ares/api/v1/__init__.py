@@ -1,9 +1,17 @@
 """ARES API v1 endpoints."""
 
 from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
-from sqlalchemy import select
+from sqlalchemy import select, update
 from ares.db.database import get_db
-from ares.db import scans_table, findings_table
+from ares.db import (
+    scans_table,
+    findings_table,
+    audit_logs_table,
+    policies_table,
+    sboms_table,
+    threat_models_state_table,
+    remediation_records_table,
+)
 from uuid import uuid4
 from datetime import datetime
 import asyncio
@@ -18,22 +26,9 @@ import urllib.request
 router = APIRouter()
 
 # ---------------------------------------------------------------------------
-# In-memory stores (single-process demo state)
+# Default workspace state (seeded into SQLite on first run)
 # ---------------------------------------------------------------------------
-_audit_logs = [
-    {
-        "id": "audit-seed",
-        "action": "system_started",
-        "user": "system",
-        "timestamp": datetime.utcnow().isoformat(),
-        "ip_address": "127.0.0.1",
-        "detail": "ARES API started",
-    }
-]
-
-_threat_models = []
-
-_policies = [
+_DEFAULT_POLICIES = [
     {"id": "p1", "name": "No Hardcoded Secrets", "type": "code_security", "severity": "critical", "description": "Block credentials committed in source files.", "enabled": True},
     {"id": "p2", "name": "Parameterized Queries Only", "type": "code_security", "severity": "high", "description": "Reject SQL strings built with concatenation.", "enabled": True},
     {"id": "p3", "name": "TLS Everywhere", "type": "transport", "severity": "high", "description": "Disallow disabled certificate verification and plain HTTP.", "enabled": True},
@@ -41,24 +36,83 @@ _policies = [
     {"id": "p5", "name": "Debug Mode Off", "type": "configuration", "severity": "medium", "description": "Debug flags must be off outside development.", "enabled": False},
 ]
 
-_sboms = [
+_DEFAULT_SBOMS = [
     {"id": "sbom-react", "component_name": "react", "version": "18.2.0", "supplier": "Meta", "licenses": ["MIT"], "vulnerabilities": [], "purl": "pkg:npm/react@18.2.0"},
     {"id": "sbom-fastapi", "component_name": "fastapi", "version": "0.128.4", "supplier": "Sebastian Ramirez", "licenses": ["MIT"], "vulnerabilities": [], "purl": "pkg:pypi/fastapi@0.128.4"},
 ]
 
-_remediations = {}
+_THREATS_BY_ARCH = {
+    "web_app": [
+        {"name": "Credential stuffing", "stride": "Spoofing", "likelihood": "high", "impact": "high"},
+        {"name": "Injection attacks", "stride": "Tampering", "likelihood": "high", "impact": "critical"},
+        {"name": "Broken access control", "stride": "Elevation of Privilege", "likelihood": "medium", "impact": "high"},
+        {"name": "Session hijacking", "stride": "Spoofing", "likelihood": "medium", "impact": "high"},
+    ],
+    "api": [
+        {"name": "Broken object level authorization", "stride": "Elevation of Privilege", "likelihood": "high", "impact": "high"},
+        {"name": "Excessive data exposure", "stride": "Information Disclosure", "likelihood": "medium", "impact": "high"},
+        {"name": "Rate limit bypass", "stride": "Denial of Service", "likelihood": "medium", "impact": "medium"},
+    ],
+    "cloud": [
+        {"name": "Public storage bucket", "stride": "Information Disclosure", "likelihood": "high", "impact": "critical"},
+        {"name": "Over-privileged IAM role", "stride": "Elevation of Privilege", "likelihood": "medium", "impact": "high"},
+        {"name": "Exposed management port", "stride": "Elevation of Privilege", "likelihood": "medium", "impact": "high"},
+    ],
+    "mobile": [
+        {"name": "Insecure local storage", "stride": "Information Disclosure", "likelihood": "medium", "impact": "high"},
+        {"name": "Weak transport security", "stride": "Tampering", "likelihood": "medium", "impact": "high"},
+    ],
+}
+
+# Maps a finding to a STRIDE threat category (first match wins).
+# CWE numbers use word boundaries so CWE-79 does not match CWE-798.
+_THREAT_RULES = [
+    (r"\bsql\b|sql_injection|\bcwe-89\b", "Injection attacks", "Tampering"),
+    (r"\bxss\b|cross-site|innerhtml|\bcwe-79\b", "Cross-site scripting", "Tampering"),
+    (r"secret|password|token|private key|aws access|credential|\bcwe-798\b|\bcwe-321\b", "Credential exposure", "Spoofing"),
+    (r"command|eval|code_injection|\bshell\b|\bcwe-78\b|\bcwe-95\b", "Command and code execution", "Elevation of Privilege"),
+    (r"clickjack|\bframe\b|\bcwe-1021\b", "Clickjacking", "Spoofing"),
+    (r"\btls\b|https|transport|\bverify\b|\bcwe-295\b|\bcwe-319\b", "Transport interception", "Information Disclosure"),
+    (r"cookie|\bcors\b|\bcwe-614\b|\bcwe-1004\b|\bcwe-942\b", "Session and browser trust abuse", "Tampering"),
+    (r"header|misconfig|debug|disclos|\bcwe-693\b|\bcwe-489\b|\bcwe-200\b", "Security misconfiguration", "Information Disclosure"),
+    (r"hash|crypto|\bcwe-327\b", "Weak cryptography", "Tampering"),
+]
 
 
-def _audit(action: str, user: str = "analyst", ip: str = "127.0.0.1", detail: str = "") -> None:
-    _audit_logs.insert(0, {
+async def _audit(db, action: str, user: str = "analyst", ip: str = "127.0.0.1", detail: str = "") -> None:
+    """Write an audit event to the database."""
+    await db.execute(audit_logs_table.insert().values({
         "id": str(uuid4()),
         "action": action,
         "user": user,
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.utcnow(),
         "ip_address": ip,
         "detail": detail,
-    })
-    del _audit_logs[200:]
+    }))
+    await db.commit()
+
+
+async def seed_state(db) -> None:
+    """Seed default policies, SBOM components, and the first audit event."""
+    res = await db.execute(select(audit_logs_table).limit(1))
+    if res.fetchone() is None:
+        await db.execute(audit_logs_table.insert().values({
+            "id": "audit-seed",
+            "action": "system_started",
+            "user": "system",
+            "timestamp": datetime.utcnow(),
+            "ip_address": "127.0.0.1",
+            "detail": "ARES API started",
+        }))
+    res = await db.execute(select(policies_table).limit(1))
+    if res.fetchone() is None:
+        for p in _DEFAULT_POLICIES:
+            await db.execute(policies_table.insert().values(**p))
+    res = await db.execute(select(sboms_table).limit(1))
+    if res.fetchone() is None:
+        for s in _DEFAULT_SBOMS:
+            await db.execute(sboms_table.insert().values(**s))
+    await db.commit()
 
 
 # ---------------------------------------------------------------------------
@@ -135,11 +189,12 @@ def scan_content(text: str, filename: str):
     return results
 
 
-def _ingest_sbom(filename: str, text: str) -> None:
-    """Extract components from requirements.txt or package.json uploads."""
+async def _ingest_sbom(db, filename: str, text: str) -> int:
+    """Extract components from requirements.txt or package.json into the SBOM table."""
     lower = filename.lower()
+    comps = []
     try:
-        if lower.endswith("requirements.txt") or lower.endswith(".txt") and "==" in text:
+        if lower.endswith("requirements.txt") or (lower.endswith(".txt") and "==" in text):
             for line in text.splitlines():
                 line = line.strip()
                 if not line or line.startswith("#"):
@@ -147,34 +202,56 @@ def _ingest_sbom(filename: str, text: str) -> None:
                 m = re.match(r"^([A-Za-z0-9_.\-]+)\s*[=<>!~]+\s*([A-Za-z0-9_.\-]+)", line)
                 if m:
                     name, ver = m.group(1), m.group(2)
-                    if not any(s["component_name"] == name for s in _sboms):
-                        _sboms.append({
-                            "id": f"sbom-{name}",
-                            "component_name": name,
-                            "version": ver,
-                            "supplier": "pypi",
-                            "licenses": ["Unknown"],
-                            "vulnerabilities": [],
-                            "purl": f"pkg:pypi/{name}@{ver}",
-                        })
+                    comps.append({
+                        "id": f"sbom-{name}-{ver}",
+                        "component_name": name,
+                        "version": ver,
+                        "supplier": "pypi",
+                        "licenses": ["Unknown"],
+                        "vulnerabilities": [],
+                        "purl": f"pkg:pypi/{name}@{ver}",
+                    })
         elif lower.endswith("package.json"):
             data = json.loads(text)
             deps = {}
             deps.update(data.get("dependencies", {}) or {})
             deps.update(data.get("devDependencies", {}) or {})
             for name, ver in deps.items():
-                if not any(s["component_name"] == name for s in _sboms):
-                    _sboms.append({
-                        "id": f"sbom-{name}",
-                        "component_name": name,
-                        "version": str(ver).lstrip("^~"),
-                        "supplier": "npm",
-                        "licenses": ["Unknown"],
-                        "vulnerabilities": [],
-                        "purl": f"pkg:npm/{name}@{str(ver).lstrip('^~')}",
-                    })
+                clean = str(ver).lstrip("^~")
+                comps.append({
+                    "id": f"sbom-{name}-{clean}",
+                    "component_name": name,
+                    "version": clean,
+                    "supplier": "npm",
+                    "licenses": ["Unknown"],
+                    "vulnerabilities": [],
+                    "purl": f"pkg:npm/{name}@{clean}",
+                })
     except Exception:
-        pass
+        comps = []
+    added = 0
+    for comp in comps:
+        existing = await db.execute(
+            select(sboms_table.c.id).where(sboms_table.c.component_name == comp["component_name"])
+        )
+        if existing.fetchone() is None:
+            await db.execute(sboms_table.insert().values(**comp))
+            added += 1
+    if added:
+        await db.commit()
+    return added
+
+
+def _sbom_dict(row) -> dict:
+    return {
+        "id": row.id,
+        "component_name": row.component_name,
+        "version": row.version,
+        "supplier": row.supplier,
+        "licenses": row.licenses or [],
+        "vulnerabilities": row.vulnerabilities or [],
+        "purl": row.purl,
+    }
 
 
 def _web_scan(target: str):
@@ -385,8 +462,8 @@ async def upload_file(file: UploadFile = File(...), db=Depends(get_db)):
         out_findings.append({"id": fid, **f})
 
     await db.commit()
-    _ingest_sbom(filename, text)
-    _audit("file_uploaded", detail=f"{filename} ({len(found)} findings)")
+    added = await _ingest_sbom(db, filename, text)
+    await _audit(db, "file_uploaded", detail=f"{filename} ({len(found)} findings, +{added} SBOM components)")
 
     counts = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}
     for f in found:
@@ -418,15 +495,17 @@ async def run_trivy_scan(request: dict, db=Depends(get_db)):
             target_type=request.get("target_type", "dependency"),
             mode=request.get("mode", "dependency"),
         )
-        _audit("trivy_scan", detail=str(request.get("target", "test")))
+        await _audit(db, "trivy_scan", detail=str(request.get("target", "test")))
         return result.to_dict()
     except FileNotFoundError:
         target = str(request.get("target", "."))
         if os.path.exists(target):
-            before = len(_sboms)
+            added = 0
             if os.path.isfile(target):
                 try:
-                    _ingest_sbom(os.path.basename(target), open(target, encoding="utf-8", errors="ignore").read())
+                    added = await _ingest_sbom(
+                        db, os.path.basename(target), open(target, encoding="utf-8", errors="ignore").read()
+                    )
                 except OSError:
                     pass
             elif os.path.isdir(target):
@@ -434,11 +513,12 @@ async def run_trivy_scan(request: dict, db=Depends(get_db)):
                     p = os.path.join(target, fn)
                     if os.path.isfile(p):
                         try:
-                            _ingest_sbom(fn, open(p, encoding="utf-8", errors="ignore").read())
+                            added += await _ingest_sbom(
+                                db, fn, open(p, encoding="utf-8", errors="ignore").read()
+                            )
                         except OSError:
                             pass
-            added = len(_sboms) - before
-            _audit("dependency_sbom_ingest", detail=f"{target} (+{added} components)")
+            await _audit(db, "dependency_sbom_ingest", detail=f"{target} (+{added} components)")
             return {"scanner": "builtin-sbom", "status": "completed", "findings": [], "sbom_added": added,
                     "message": f"Trivy CLI is not installed. ARES parsed the manifest instead and added {added} components to the SBOM."}
         return {"error": "Trivy CLI is not installed and the path was not found. Upload requirements.txt or package.json instead.", "status": "error", "findings": []}
@@ -447,16 +527,19 @@ async def run_trivy_scan(request: dict, db=Depends(get_db)):
 
 
 @router.post("/scan/zap")
-async def run_zap_scan(request: dict):
+async def run_zap_scan(request: dict, db=Depends(get_db)):
     """Run a ZAP scan."""
-    from ares.scanners.zap import ZapScanner
-    scanner = ZapScanner()
-    result = scanner.scan(
-        target=request.get("target", "http://localhost"),
-        scan_type=request.get("scan_type", "baseline"),
-    )
-    _audit("zap_scan", detail=str(request.get("target", "http://localhost")))
-    return result.to_dict()
+    try:
+        from ares.scanners.zap import ZapScanner
+        scanner = ZapScanner()
+        result = scanner.scan(
+            target=request.get("target", "http://localhost"),
+            scan_type=request.get("scan_type", "baseline"),
+        )
+        await _audit(db, "zap_scan", detail=str(request.get("target", "http://localhost")))
+        return result.to_dict()
+    except Exception as e:
+        return {"error": str(e), "status": "error", "findings": []}
 
 
 @router.post("/scan/semgrep")
@@ -470,7 +553,7 @@ async def run_semgrep_scan(request: dict, db=Depends(get_db)):
             target_type=request.get("target_type", "file_path"),
             profile=request.get("scan_mode", "full"),
         )
-        _audit("semgrep_scan", detail=str(request.get("target", "src")))
+        await _audit(db, "semgrep_scan", detail=str(request.get("target", "src")))
         return result.to_dict()
     except FileNotFoundError:
         target = str(request.get("target", "src"))
@@ -479,7 +562,7 @@ async def run_semgrep_scan(request: dict, db=Depends(get_db)):
         except ValueError as e:
             return {"error": str(e), "status": "error", "findings": []}
         scan_id, out = await _store_scan(db, target, "file_path", found, request)
-        _audit("semgrep_fallback_scan", detail=f"{target} ({len(found)} findings)")
+        await _audit(db, "semgrep_fallback_scan", detail=f"{target} ({len(found)} findings)")
         return {"scanner": "builtin", "status": "completed", "scan_id": scan_id, "target": target,
                 "findings": out, "message": f"Semgrep CLI is not installed. The built-in scanner found {len(found)} findings."}
     except Exception as e:
@@ -535,7 +618,7 @@ async def create_scan(request: dict, db=Depends(get_db)):
         target_type = "file" if os.path.isfile(target) else "directory"
 
     scan_id, out = await _store_scan(db, target, target_type, found, request)
-    _audit("scan_created", detail=f"{target} ({len(found)} findings)")
+    await _audit(db, "scan_created", detail=f"{target} ({len(found)} findings)")
     return {
         "scan_id": scan_id,
         "status": "completed",
@@ -735,8 +818,8 @@ def _build_remediation(finding) -> dict:
             "requests.get(url, verify=True, timeout=10)\n"
         )
         explanation = "Certificate verification blocks man-in-the-middle attacks."
-        lang, fix_type = "code_patch", "code_patch"
-    elif "participant" in blob or "debug" in blob or "misconfig" in blob:
+        lang, fix_type = "python", "code_patch"
+    elif "debug" in blob or "misconfig" in blob:
         patch = (
             "# Disable debug mode for production\n"
             "DEBUG = False\n"
@@ -774,10 +857,27 @@ def _build_remediation(finding) -> dict:
     }
 
 
+def _remediation_dict(row) -> dict:
+    return {
+        "id": row.id,
+        "finding_id": row.finding_id,
+        "fix_type": row.fix_type,
+        "language": row.language,
+        "location": row.location or "file",
+        "patch_content": row.patch_content or "",
+        "explanation": row.explanation or "",
+        "ai_confidence": row.ai_confidence or "high",
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
 @router.get("/remediations")
-async def list_all_remediations():
+async def list_all_remediations(db=Depends(get_db)):
     """List generated remediations."""
-    return {"remediations": list(_remediations.values())}
+    result = await db.execute(
+        select(remediation_records_table).order_by(remediation_records_table.c.created_at.desc())
+    )
+    return {"remediations": [_remediation_dict(r) for r in result.fetchall()]}
 
 
 @router.get("/remediations/{finding_id}")
@@ -793,100 +893,176 @@ async def get_remediations(finding_id: str, db=Depends(get_db)):
 
 @router.post("/remediations/{finding_id}/generate")
 async def generate_remediation(finding_id: str, request: dict, db=Depends(get_db)):
-    """Generate AI-powered remediation for a finding."""
+    """Generate an AI-powered remediation for a finding and save it."""
     result = await db.execute(select(findings_table).where(findings_table.c.id == finding_id))
     finding = result.fetchone()
     if not finding:
         raise HTTPException(status_code=404, detail="Finding not found")
     rem = _build_remediation(finding)
-    _remediations[rem["id"]] = rem
-    _audit("remediation_generated", detail=finding.title or finding_id)
+    existing = await db.execute(
+        select(remediation_records_table).where(remediation_records_table.c.id == rem["id"])
+    )
+    row = existing.fetchone()
+    now = datetime.utcnow()
+    if row is None:
+        await db.execute(remediation_records_table.insert().values({
+            "id": rem["id"], "finding_id": finding_id, "fix_type": rem["fix_type"],
+            "language": rem["language"], "location": rem["location"],
+            "patch_content": rem["patch_content"], "explanation": rem["explanation"],
+            "ai_confidence": rem["ai_confidence"], "created_at": now,
+        }))
+    else:
+        await db.execute(
+            update(remediation_records_table)
+            .where(remediation_records_table.c.id == rem["id"])
+            .values(fix_type=rem["fix_type"], language=rem["language"], location=rem["location"],
+                    patch_content=rem["patch_content"], explanation=rem["explanation"],
+                    ai_confidence=rem["ai_confidence"], created_at=now)
+        )
+    await db.commit()
+    await _audit(db, "remediation_generated", detail=finding.title or finding_id)
+    rem["created_at"] = now.isoformat()
     return rem
 
 
 @router.post("/remediations/{remediation_id}/apply")
 async def apply_remediation(remediation_id: str, db=Depends(get_db)):
     """Apply a remediation and mark the finding as remediated."""
-    rem = _remediations.get(remediation_id)
+    result = await db.execute(
+        select(remediation_records_table).where(remediation_records_table.c.id == remediation_id)
+    )
+    rem = result.fetchone()
     if not rem:
         raise HTTPException(status_code=404, detail="Remediation not found")
-    fid = rem.get("finding_id")
+    fid = rem.finding_id
     if fid:
-        try:
-            from sqlalchemy import update
-            await db.execute(
-                update(findings_table)
-                .where(findings_table.c.id == fid)
-                .values(verification_status="remediated", remediation_id=remediation_id)
-            )
-            await db.commit()
-        except Exception:
-            pass
-    _audit("remediation_applied", detail=remediation_id)
+        await db.execute(
+            update(findings_table)
+            .where(findings_table.c.id == fid)
+            .values(verification_status="remediated", remediation_id=remediation_id)
+        )
+        await db.commit()
+    await _audit(db, "remediation_applied", detail=remediation_id)
     return {"status": "applied", "remediation_id": remediation_id, "finding_id": fid}
 
 
 # ---------------------------------------------------------------------------
-# Threat models
+# Threat models (derived from real findings + architecture baseline)
 # ---------------------------------------------------------------------------
+def _threats_from_findings(findings) -> list:
+    """Build STRIDE threats from open findings."""
+    grouped = {}
+    for f in findings:
+        if getattr(f, "verification_status", None) == "remediated":
+            continue
+        blob = f"{f.title or ''} {f.vulnerability_type or ''} {f.cwe_id or ''}".lower()
+        for pattern, name, stride in _THREAT_RULES:
+            if not re.search(pattern, blob):
+                continue
+            entry = grouped.setdefault(name, {
+                "name": name,
+                "stride": stride,
+                "source": "findings",
+                "count": 0,
+                "worst_severity": "info",
+                "evidence": [],
+                "recommendations": [],
+            })
+            entry["count"] += 1
+            sev = (f.severity or "medium").lower()
+            if _SEVERITY_RANK.get(sev, 3) > _SEVERITY_RANK.get(entry["worst_severity"], 1):
+                entry["worst_severity"] = sev
+            if len(entry["evidence"]) < 3:
+                entry["evidence"].append(f"{f.title} at {f.location or 'unknown'}")
+            rec = f.recommendation
+            if rec and rec not in entry["recommendations"] and len(entry["recommendations"]) < 3:
+                entry["recommendations"].append(rec)
+            break
+    threats = []
+    severity_impact = {"critical": "critical", "high": "high", "medium": "medium", "low": "low", "info": "low"}
+    for entry in grouped.values():
+        entry["likelihood"] = "high" if entry["count"] >= 3 else "medium"
+        entry["impact"] = severity_impact.get(entry.pop("worst_severity"), "medium")
+        threats.append(entry)
+    order = {"critical": 4, "high": 3, "medium": 2, "low": 1}
+    threats.sort(key=lambda t: (order.get(t["impact"], 0), t["count"]), reverse=True)
+    return threats
+
+
 @router.get("/threat-models")
-async def get_threat_models():
+async def get_threat_models(db=Depends(get_db)):
     """List threat models."""
-    return {"models": list(_threat_models)}
+    result = await db.execute(
+        select(threat_models_state_table).order_by(threat_models_state_table.c.created_at.desc())
+    )
+    return {"models": [_threat_model_dict(m) for m in result.fetchall()]}
+
+
+def _threat_model_dict(row) -> dict:
+    return {
+        "id": row.id,
+        "scan_id": row.scan_id,
+        "architecture": row.architecture,
+        "risk_score": row.risk_score,
+        "threats": row.threats or [],
+        "findings_analyzed": row.findings_analyzed or 0,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
 
 
 @router.post("/threat-models")
-async def create_threat_model(request: dict):
-    """Create a threat model with generic threats for the architecture."""
+async def create_threat_model(request: dict, db=Depends(get_db)):
+    """Create a threat model from real findings plus an architecture baseline."""
     architecture = request.get("architecture", "web_app")
     scan_id = request.get("scan_id")
-    threats_by_arch = {
-        "web_app": [
-            {"name": "Credential stuffing", "stride": "Spoofing", "likelihood": "high", "impact": "high"},
-            {"name": "Injection attacks", "stride": "Tampering", "likelihood": "high", "impact": "critical"},
-            {"name": "Broken access control", "stride": "Elevation of Privilege", "likelihood": "medium", "impact": "high"},
-            {"name": "Session hijacking", "stride": "Spoofing", "likelihood": "medium", "impact": "high"},
-        ],
-        "api": [
-            {"name": "Broken object level authorization", "stride": "Elevation of Privilege", "likelihood": "high", "impact": "high"},
-            {"name": "Excessive data exposure", "stride": "Information Disclosure", "likelihood": "medium", "impact": "high"},
-            {"name": "Rate limit bypass", "stride": "Denial of Service", "likelihood": "medium", "impact": "medium"},
-        ],
-        "cloud": [
-            {"name": "Public storage bucket", "stride": "Information Disclosure", "likelihood": "high", "impact": "critical"},
-            {"name": "Over-privileged IAM role", "stride": "Elevation of Privilege", "likelihood": "medium", "impact": "high"},
-            {"name": "Exposed management port", "stride": "Elevation of Privilege", "likelihood": "medium", "impact": "high"},
-        ],
-        "mobile": [
-            {"name": "Insecure local storage", "stride": "Information Disclosure", "likelihood": "medium", "impact": "high"},
-            {"name": "Weak transport security", "stride": "Tampering", "likelihood": "medium", "impact": "high"},
-        ],
-    }
-    threats = threats_by_arch.get(architecture, threats_by_arch["web_app"])
+
+    if scan_id:
+        fres = await db.execute(select(findings_table).where(findings_table.c.scan_id == scan_id))
+    else:
+        fres = await db.execute(select(findings_table))
+    findings = fres.fetchall()
+
+    finding_threats = _threats_from_findings(findings)
+    baseline = _THREATS_BY_ARCH.get(architecture, _THREATS_BY_ARCH["web_app"])
+    covered = {t["name"] for t in finding_threats}
+    threats = list(finding_threats)
+    for t in baseline:
+        if t["name"] not in covered:
+            threats.append({**t, "source": "architecture"})
+
     likelihood_rank = {"high": 3, "medium": 2, "low": 1}
     impact_rank = {"critical": 4, "high": 3, "medium": 2, "low": 1}
     score_total = sum(likelihood_rank.get(t["likelihood"], 2) * impact_rank.get(t["impact"], 2) for t in threats) / max(len(threats), 1)
     risk = "critical" if score_total >= 10 else "high" if score_total >= 7 else "medium" if score_total >= 4 else "low"
 
+    now = datetime.utcnow()
     model = {
         "id": str(uuid4()),
         "scan_id": scan_id,
         "architecture": architecture,
         "risk_score": risk,
         "threats": threats,
-        "created_at": datetime.utcnow().isoformat(),
+        "findings_analyzed": len(findings),
+        "created_at": now.isoformat(),
     }
-    _threat_models.insert(0, model)
-    _audit("threat_model_created", detail=architecture)
+    await db.execute(threat_models_state_table.insert().values({
+        "id": model["id"], "scan_id": scan_id or None, "architecture": architecture,
+        "risk_score": risk, "threats": threats, "findings_analyzed": len(findings), "created_at": now,
+    }))
+    await db.commit()
+    await _audit(db, "threat_model_created", detail=f"{architecture} ({len(finding_threats)} threats from {len(findings)} findings)")
     return model
 
 
 @router.get("/threat-models/{model_id}")
-async def get_threat_model(model_id: str):
+async def get_threat_model(model_id: str, db=Depends(get_db)):
     """Get a specific threat model."""
-    for m in _threat_models:
-        if m["id"] == model_id:
-            return m
+    result = await db.execute(
+        select(threat_models_state_table).where(threat_models_state_table.c.id == model_id)
+    )
+    row = result.fetchone()
+    if row:
+        return _threat_model_dict(row)
     raise HTTPException(status_code=404, detail="Threat model not found")
 
 
@@ -930,18 +1106,33 @@ async def get_compliance_reports(db=Depends(get_db)):
 # SBOM
 # ---------------------------------------------------------------------------
 @router.get("/sboms")
-async def get_sboms():
+async def get_sboms(db=Depends(get_db)):
     """Get SBOM components."""
-    return {"sboms": list(_sboms)}
+    result = await db.execute(select(sboms_table).order_by(sboms_table.c.component_name))
+    return {"sboms": [_sbom_dict(s) for s in result.fetchall()]}
 
 
 # ---------------------------------------------------------------------------
 # Audit logs
 # ---------------------------------------------------------------------------
 @router.get("/audit-logs")
-async def get_audit_logs():
+async def get_audit_logs(db=Depends(get_db)):
     """Get audit logs."""
-    return {"logs": list(_audit_logs)}
+    result = await db.execute(
+        select(audit_logs_table).order_by(audit_logs_table.c.timestamp.desc()).limit(200)
+    )
+    logs = [
+        {
+            "id": l.id,
+            "action": l.action,
+            "user": l.user,
+            "timestamp": l.timestamp.isoformat() if l.timestamp else None,
+            "ip_address": l.ip_address,
+            "detail": l.detail or "",
+        }
+        for l in result.fetchall()
+    ]
+    return {"logs": logs}
 
 
 # ---------------------------------------------------------------------------
@@ -982,21 +1173,39 @@ async def get_risk_assessments(db=Depends(get_db)):
 # ---------------------------------------------------------------------------
 # Policies
 # ---------------------------------------------------------------------------
+def _policy_dict(row) -> dict:
+    return {
+        "id": row.id,
+        "name": row.name,
+        "type": row.type,
+        "severity": row.severity,
+        "description": row.description or "",
+        "enabled": bool(row.enabled),
+    }
+
+
 @router.get("/policies")
-async def get_policies():
+async def get_policies(db=Depends(get_db)):
     """Get security policies."""
-    return {"policies": list(_policies)}
+    result = await db.execute(select(policies_table).order_by(policies_table.c.id))
+    return {"policies": [_policy_dict(p) for p in result.fetchall()]}
 
 
 @router.post("/policies/{policy_id}/toggle")
-async def toggle_policy(policy_id: str):
+async def toggle_policy(policy_id: str, db=Depends(get_db)):
     """Enable or disable a policy."""
-    for p in _policies:
-        if p["id"] == policy_id:
-            p["enabled"] = not p["enabled"]
-            _audit("policy_toggled", detail=f"{p['name']} -> {'enabled' if p['enabled'] else 'disabled'}")
-            return p
-    raise HTTPException(status_code=404, detail="Policy not found")
+    result = await db.execute(select(policies_table).where(policies_table.c.id == policy_id))
+    row = result.fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Policy not found")
+    new_state = not bool(row.enabled)
+    await db.execute(
+        update(policies_table).where(policies_table.c.id == policy_id).values(enabled=new_state)
+    )
+    await db.commit()
+    await _audit(db, "policy_toggled", detail=f"{row.name} -> {'enabled' if new_state else 'disabled'}")
+    updated = await db.execute(select(policies_table).where(policies_table.c.id == policy_id))
+    return _policy_dict(updated.fetchone())
 
 
 # ---------------------------------------------------------------------------

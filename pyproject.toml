@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ares-autonomous-security"
-version = "0.1.0"
+version = "1.0.0"
 description = "Autonomous Security Engineer - DAST/SAST discovery, root cause analysis, AI remediation, and verification"
 readme = "README.md"
 license = {text = "MIT"}

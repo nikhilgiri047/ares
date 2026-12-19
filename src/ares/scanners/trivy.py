@@ -192,15 +192,15 @@ class TrivyScanner(BaseScanner):
             # Get CVSS score
             cvss_score = vulnerability.get("CVSS", {}).get("v3Score") or vulnerability.get("CVSS", {}).get("v2Score")
 
-            # Get package/asset info
-            artifact_name = trivy_result.get("ArtifactName", "unknown")
+            # Get package/asset info (Trivy may nest these under Vulnerability)
+            artifact_name = trivy_result.get("ArtifactName") or vulnerability.get("ArtifactName") or "unknown"
             class_ = trivy_result.get("Class", "library")
 
             # Get location info
             file_path = trivy_result.get("PkgPath") or trivy_result.get("FilePath")
 
             # Get install version and fixed version
-            inst_version = trivy_result.get("InstalledVersion", "unknown")
+            inst_version = trivy_result.get("InstalledVersion") or vulnerability.get("InstalledVersion") or "unknown"
             fixed_version = trivy_result.get("FixedVersion")
 
             # Get title/description

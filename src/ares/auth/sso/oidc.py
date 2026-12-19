@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 
 
 @dataclass
-class OIDCProvider:
+class OIDCProviderConfig:
     """Represents an OIDC provider configuration."""
     id: str
     name: str
@@ -53,11 +53,11 @@ class OIDCProvider:
 
     def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or {}
-        self.providers: Dict[str, OIDCProvider] = {}
+        self.providers: Dict[str, OIDCProviderConfig] = {}
         self.tokens: Dict[str, OIDCToken] = {}
 
     def register_provider(self, name: str, issuer_url: str, client_id: str,
-                        client_secret: str, scopes: List[str], redirect_uri: str) -> OIDCProvider:
+                        client_secret: str, scopes: List[str], redirect_uri: str) -> OIDCProviderConfig:
         """Register an OIDC provider.
 
         Args:
@@ -72,7 +72,7 @@ class OIDCProvider:
             Registered provider
         """
         import uuid
-        provider = OIDCProvider(
+        provider = OIDCProviderConfig(
             id=f"oidc-{uuid.uuid4()}",
             name=name,
             issuer_url=issuer_url,
@@ -185,7 +185,7 @@ class OIDCProvider:
             return True
         return False
 
-    def get_provider(self, provider_id: str) -> Optional[OIDCProvider]:
+    def get_provider(self, provider_id: str) -> Optional[OIDCProviderConfig]:
         """Get provider by ID.
 
         Args:

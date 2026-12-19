@@ -127,6 +127,77 @@ threat_models_table = Table(
 )
 
 
+# Persisted workspace state tables
+# Audit logs table
+audit_logs_table = Table(
+    "audit_logs",
+    metadata,
+    Column("id", String(36), primary_key=True),
+    Column("action", String(100), nullable=False),
+    Column("user", String(100), nullable=False),
+    Column("timestamp", DateTime, default=func.now()),
+    Column("ip_address", String(64), nullable=True),
+    Column("detail", Text, nullable=True),
+)
+
+
+# Policies table
+policies_table = Table(
+    "policies",
+    metadata,
+    Column("id", String(36), primary_key=True),
+    Column("name", String(255), nullable=False),
+    Column("type", String(64), nullable=False),
+    Column("severity", String(20), nullable=False),
+    Column("description", Text, nullable=True),
+    Column("enabled", Boolean, default=True),
+)
+
+
+# SBOM components table
+sboms_table = Table(
+    "sboms",
+    metadata,
+    Column("id", String(64), primary_key=True),
+    Column("component_name", String(255), nullable=False),
+    Column("version", String(100), nullable=True),
+    Column("supplier", String(255), nullable=True),
+    Column("licenses", JSON, nullable=True),
+    Column("vulnerabilities", JSON, nullable=True),
+    Column("purl", String(500), nullable=True),
+)
+
+
+# Threat model records table
+threat_models_state_table = Table(
+    "threat_model_records",
+    metadata,
+    Column("id", String(36), primary_key=True),
+    Column("scan_id", String(36), nullable=True),
+    Column("architecture", String(64), nullable=False),
+    Column("risk_score", String(20), nullable=True),
+    Column("threats", JSON, nullable=True),
+    Column("findings_analyzed", Integer, default=0),
+    Column("created_at", DateTime, default=func.now()),
+)
+
+
+# Generated remediation records table
+remediation_records_table = Table(
+    "remediation_records",
+    metadata,
+    Column("id", String(64), primary_key=True),
+    Column("finding_id", String(36), nullable=False),
+    Column("fix_type", String(50), nullable=False),
+    Column("language", String(50), nullable=True),
+    Column("location", String(500), nullable=True),
+    Column("patch_content", Text, nullable=True),
+    Column("explanation", Text, nullable=True),
+    Column("ai_confidence", String(20), nullable=True),
+    Column("created_at", DateTime, default=func.now()),
+)
+
+
 # User sessions table
 sessions_table = Table(
     "sessions",

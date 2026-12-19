@@ -91,7 +91,7 @@ class ZapScanner(BaseScanner):
         Returns:
             ScanResult with findings, attack graph, and priority scoring
         """
-        scan_mode = profile or kwargs.get("mode", "passive")
+        scan_mode = profile or kwargs.get("mode") or scan_type or "passive"
         self._log(f"Starting ZAP {scan_mode} scan of: {target}")
 
         # Build zap command based on scan type
