@@ -72,9 +72,12 @@
 
     <div class="card">
       <h2>Uploads</h2>
-      <div class="kv"><span class="k">Max file size</span><span>2 MB</span></div>
+      <div class="kv"><span class="k">Max file size</span><span id="lim-file">25 MB</span></div>
+      <div class="kv"><span class="k">Folder upload</span><span id="lim-batch">500 files / 100 MB</span></div>
+      <div class="kv"><span class="k">Local path scan</span><span id="lim-scan">2000 files / 100 MB</span></div>
       <div class="kv"><span class="k">Files are stored</span><span>No. ARES scans the content in memory.</span></div>
-      <div class="kv"><span class="k">Max findings per file</span><span>All rule matches</span></div>
+      <div class="kv"><span class="k">Max findings per file</span><span id="lim-findings">5000 rule matches</span></div>
+      <div class="hint" style="margin-top:10px;margin-bottom:0">Set ARES_MAX_UPLOAD_MB, ARES_MAX_BATCH_MB, ARES_MAX_BATCH_FILES, ARES_SCAN_MAX_FILES, or ARES_SCAN_MAX_TOTAL_MB to change these limits.</div>
     </div>
 
     <div class="card">
@@ -125,6 +128,12 @@
       const scanType = localStorage.getItem('ares-default-scan-type') || 'dast';
       const sel = document.getElementById('default-scan-type');
       if (['dast', 'sast', 'dependency'].indexOf(scanType) >= 0) sel.value = scanType;
+      fetch('/api/v1/limits').then(function(r) { return r.json(); }).then(function(lim) {
+        document.getElementById('lim-file').textContent = lim.max_upload_mb + ' MB';
+        document.getElementById('lim-batch').textContent = lim.max_batch_files + ' files / ' + lim.max_batch_mb + ' MB';
+        document.getElementById('lim-scan').textContent = lim.max_scan_files + ' files / ' + lim.max_scan_total_mb + ' MB';
+        document.getElementById('lim-findings').textContent = lim.max_findings_per_file + ' rule matches';
+      }).catch(function() {});
     });
   </script>
 </body>

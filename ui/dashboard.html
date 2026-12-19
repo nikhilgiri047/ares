@@ -520,9 +520,11 @@
             <div class="dropzone-icon">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             </div>
-            <div class="dropzone-title">Drop a file here to scan it</div>
+            <div class="dropzone-title">Drop a file or folder here to scan it</div>
             <div class="dropzone-sub">or click to browse. Files stay on your server.</div>
             <div class="dropzone-formats">.py .js .ts .java .go .json .yaml .env .txt .tf Dockerfile and more</div>
+            <div class="dropzone-formats" id="upload-limit-text">Up to 25 MB per file. Folders up to 500 files / 100 MB.</div>
+            <div style="margin-top:10px;position:relative;z-index:1"><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); triggerFolderUpload()">Upload folder</button></div>
           </div>
         </div>
 
@@ -830,6 +832,7 @@
 <div id="modal-root"></div>
 <div class="toast-wrap" id="toast-container"></div>
 <input type="file" id="file-input" style="display:none" onchange="handleFileSelect(event)">
+<input type="file" id="folder-input" webkitdirectory multiple style="display:none" onchange="handleFolderSelect(event)">
 
 <script>
 const API_BASE = '/api/v1';
@@ -839,6 +842,7 @@ const state = {
   risks: [],
   filter: 'all',
   range: '7d',
+  limits: { max_upload_mb: 25, max_batch_mb: 100, max_batch_files: 500 },
   currentView: 'dashboard',
   widgets: []
 };
@@ -956,16 +960,30 @@ function triggerUpload() {
   document.getElementById('file-input').value = '';
   document.getElementById('file-input').click();
 }
+function triggerFolderUpload() {
+  document.getElementById('folder-input').value = '';
+  document.getElementById('folder-input').click();
+}
 function handleFileSelect(e) {
   const file = e.target.files && e.target.files[0];
   if (file) uploadFile(file);
+}
+function handleFolderSelect(e) {
+  const files = Array.from(e.target.files || []);
+  if (files.length) uploadFiles(files);
 }
 function handleDrop(e) {
   e.preventDefault();
   const dz = document.getElementById('dropzone');
   if (dz) dz.classList.remove('dragover');
-  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (file) uploadFile(file);
+  const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+  if (files.length === 1) uploadFile(files[0]);
+  else if (files.length > 1) uploadFiles(files);
+}
+function formatBytes(n) {
+  if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + ' MB';
+  if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+  return n + ' bytes';
 }
 
 function showUploadProgress(filename) {
@@ -984,8 +1002,9 @@ function showUploadProgress(filename) {
 }
 
 async function uploadFile(file) {
-  if (file.size > 2 * 1024 * 1024) {
-    showToast('File is larger than 2 MB.', 'error');
+  const maxMb = (state.limits && state.limits.max_upload_mb) || 25;
+  if (file.size > maxMb * 1024 * 1024) {
+    showToast('File is larger than ' + maxMb + ' MB. Use Upload folder or a local path scan for bigger data.', 'error');
     return;
   }
   const timer = showUploadProgress(file.name);
@@ -993,6 +1012,43 @@ async function uploadFile(file) {
   fd.append('file', file);
   try {
     const data = await api('/upload', { method: 'POST', body: fd });
+    clearInterval(timer);
+    const bar = document.getElementById('upload-bar');
+    if (bar) bar.style.width = '100%';
+    await new Promise(function(r) { setTimeout(r, 350); });
+    closeModal();
+    showUploadResult(data);
+    refreshAll();
+  } catch (err) {
+    clearInterval(timer);
+    closeModal();
+    showToast('Upload failed: ' + err.message, 'error');
+  }
+}
+
+async function uploadFiles(files) {
+  const lim = state.limits || {};
+  const maxMb = lim.max_batch_mb || 100;
+  const maxFiles = lim.max_batch_files || 500;
+  if (files.length > maxFiles) {
+    showToast('Too many files. Max ' + maxFiles + ' files per upload.', 'error');
+    return;
+  }
+  const total = files.reduce(function(s, f) { return s + f.size; }, 0);
+  if (total > maxMb * 1024 * 1024) {
+    showToast('Folder is larger than ' + maxMb + ' MB. Use a local path scan for bigger data.', 'error');
+    return;
+  }
+  const timer = showUploadProgress(files.length + ' files (' + formatBytes(total) + ')');
+  const fd = new FormData();
+  const paths = [];
+  files.forEach(function(f) {
+    fd.append('files', f);
+    paths.push(f.webkitRelativePath || f.name);
+  });
+  fd.append('paths', JSON.stringify(paths));
+  try {
+    const data = await api('/upload/batch', { method: 'POST', body: fd });
     clearInterval(timer);
     const bar = document.getElementById('upload-bar');
     if (bar) bar.style.width = '100%';
@@ -1016,7 +1072,8 @@ function showUploadResult(data) {
       '<div class="muted">' + (f.line_number ? 'line ' + esc(f.line_number) : 'header') + ' &rarr;</div></div>';
   });
   if (!rows) rows = '<div class="empty-state">No issues found in this file. Good job!</div>';
-  const html = '<div class="muted" style="margin-bottom:10px">Scan ID <span class="mono">' + esc(data.scan_id.substring(0, 8)) + '</span> &middot; ' + esc(data.filename) + ' &middot; ' + esc(data.size) + ' bytes</div>' +
+  const fileInfo = data.files_scanned ? ' &middot; ' + esc(data.files_scanned) + ' files' + (data.files_skipped ? ' (' + esc(data.files_skipped) + ' skipped)' : '') : '';
+  const html = '<div class="muted" style="margin-bottom:10px">Scan ID <span class="mono">' + esc(data.scan_id.substring(0, 8)) + '</span> &middot; ' + esc(data.filename) + fileInfo + ' &middot; ' + esc(formatBytes(data.size || 0)) + '</div>' +
     '<div class="grid-4" style="margin-bottom:14px">' +
       '<div class="card" style="padding:12px"><div class="card-title">Critical</div><div style="font-size:22px;font-weight:800;color:var(--danger)">' + (counts.critical || 0) + '</div></div>' +
       '<div class="card" style="padding:12px"><div class="card-title">High</div><div style="font-size:22px;font-weight:800;color:var(--warning)">' + (counts.high || 0) + '</div></div>' +
@@ -2020,9 +2077,17 @@ document.addEventListener('DOMContentLoaded', function() {
   document.addEventListener('drop', function(e) {
     if (e.target && e.target.id === 'dropzone') return;
     e.preventDefault();
-    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (file) uploadFile(file);
+    const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+    if (files.length === 1) uploadFile(files[0]);
+    else if (files.length > 1) uploadFiles(files);
   });
+
+  api('/limits').then(function(lim) {
+    if (!lim) return;
+    state.limits = lim;
+    const el = document.getElementById('upload-limit-text');
+    if (el) el.textContent = 'Up to ' + lim.max_upload_mb + ' MB per file. Folders up to ' + lim.max_batch_files + ' files / ' + lim.max_batch_mb + ' MB.';
+  }).catch(function() {});
 
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {

@@ -109,6 +109,33 @@ def test_threat_model_uses_real_findings(monkeypatch, tmp_path):
         assert single["id"] == model["id"]
 
 
+def test_batch_folder_upload(monkeypatch, tmp_path):
+    with _client(monkeypatch, tmp_path) as client:
+        lim = client.get("/api/v1/limits").json()
+        assert lim["max_upload_mb"] >= 25
+        assert lim["max_batch_files"] >= 500
+
+        files = [
+            ("files", ("app.py", b"API_KEY = 'abcdef123456'\n", "text/plain")),
+            ("files", ("requirements.txt", b"flask==3.0.0\n", "text/plain")),
+            ("files", ("logo.png", b"\x89PNG\r\n\x1a\n\x00\x00\x00", "application/octet-stream")),
+        ]
+        data = {"paths": '["myproj/src/app.py", "myproj/requirements.txt", "myproj/assets/logo.png"]'}
+        res = client.post("/api/v1/upload/batch", files=files, data=data)
+        assert res.status_code == 200
+        body = res.json()
+        assert body["files_scanned"] == 2
+        assert body["files_skipped"] == 1
+        assert body["findings_count"] >= 1
+        assert body["filename"].startswith("myproj/")
+        assert any(f["location"].startswith("myproj/src/app.py") for f in body["findings"])
+
+        sboms = [s["component_name"] for s in client.get("/api/v1/sboms").json()["sboms"]]
+        assert "flask" in sboms
+        logs = client.get("/api/v1/audit-logs").json()["logs"]
+        assert logs[0]["action"] == "folder_uploaded"
+
+
 def test_state_persists_across_restart(monkeypatch, tmp_path):
     env = str(tmp_path / "persist.db")
     monkeypatch.setenv("ARES_DATABASE_PATH", env)

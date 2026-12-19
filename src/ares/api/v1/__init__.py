@@ -1,6 +1,6 @@
 """ARES API v1 endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, File, Form, UploadFile
 from sqlalchemy import select, update
 from ares.db.database import get_db
 from ares.db import (
@@ -24,6 +24,27 @@ import urllib.parse
 import urllib.request
 
 router = APIRouter()
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.environ.get(name, default)))
+    except (TypeError, ValueError):
+        return default
+
+
+# Upload and scan limits (override with ARES_* environment variables)
+MAX_UPLOAD_MB = _int_env("ARES_MAX_UPLOAD_MB", 25)
+MAX_BATCH_MB = _int_env("ARES_MAX_BATCH_MB", 100)
+MAX_BATCH_FILES = _int_env("ARES_MAX_BATCH_FILES", 500)
+MAX_SCAN_FILES = _int_env("ARES_SCAN_MAX_FILES", 2000)
+MAX_SCAN_TOTAL_MB = _int_env("ARES_SCAN_MAX_TOTAL_MB", 100)
+PER_FILE_SCAN_MB = _int_env("ARES_PER_FILE_SCAN_MB", 5)
+MAX_FINDINGS_PER_FILE = _int_env("ARES_MAX_FINDINGS_PER_FILE", 5000)
+
+_SCAN_EXTS = {".py", ".js", ".ts", ".jsx", ".tsx", ".java", ".go", ".rb", ".php", ".json", ".yaml", ".yml", ".txt", ".tf", ".sh", ".html", ".toml", ".ini", ".cfg", ".env"}
+_SCAN_NAMES = {"dockerfile", ".env", "makefile"}
+_SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".mypy_cache", ".pytest_cache"}
 
 # ---------------------------------------------------------------------------
 # Default workspace state (seeded into SQLite on first run)
@@ -174,6 +195,8 @@ def scan_content(text: str, filename: str):
                 if key in seen:
                     continue
                 seen.add(key)
+                if len(results) >= MAX_FINDINGS_PER_FILE:
+                    return results
                 results.append({
                     "title": title,
                     "severity": sev,
@@ -329,21 +352,31 @@ def _web_scan(target: str):
     return found
 
 
+def _is_scan_target(label: str, raw: bytes | None = None) -> bool:
+    """Return True if a folder-upload file should be scanned."""
+    parts = label.lower().replace("\\", "/").split("/")
+    if any(p in _SKIP_DIRS for p in parts[:-1]):
+        return False
+    base = parts[-1]
+    if os.path.splitext(base)[1] not in _SCAN_EXTS and base not in _SCAN_NAMES:
+        return False
+    if raw is not None and b"\x00" in raw[:4096]:
+        return False
+    return True
+
+
 def _scan_path(target: str):
     """Scan a local file or folder with the built-in rules."""
-    exts = {".py", ".js", ".ts", ".jsx", ".tsx", ".java", ".go", ".rb", ".php", ".json", ".yaml", ".yml", ".txt", ".tf", ".sh", ".html", ".toml", ".ini", ".cfg", ".env"}
-    names = {"dockerfile", ".env", "makefile"}
-    skip = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".mypy_cache", ".pytest_cache"}
     if os.path.isfile(target):
         files = [(target, os.path.basename(target))]
     elif os.path.isdir(target):
         files = []
         for dirpath, dirnames, filenames in os.walk(target):
-            dirnames[:] = [d for d in dirnames if d not in skip]
+            dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
             for fn in filenames:
-                if len(files) >= 200:
+                if len(files) >= MAX_SCAN_FILES:
                     break
-                if os.path.splitext(fn)[1].lower() not in exts and fn.lower() not in names:
+                if os.path.splitext(fn)[1].lower() not in _SCAN_EXTS and fn.lower() not in _SCAN_NAMES:
                     continue
                 p = os.path.join(dirpath, fn)
                 files.append((p, os.path.relpath(p, target).replace("\\", "/")))
@@ -353,9 +386,9 @@ def _scan_path(target: str):
     total = 0
     for p, label in files:
         try:
-            if os.path.getsize(p) > 1024 * 1024:
+            if os.path.getsize(p) > PER_FILE_SCAN_MB * 1024 * 1024:
                 continue
-            if total > 3 * 1024 * 1024:
+            if total > MAX_SCAN_TOTAL_MB * 1024 * 1024:
                 break
             text = open(p, encoding="utf-8", errors="ignore").read()
         except OSError:
@@ -407,6 +440,20 @@ async def list_scanners():
     return {"scanners": ["builtin", "zap", "semgrep", "trivy"]}
 
 
+@router.get("/limits")
+async def get_limits():
+    """Return the active upload and scan limits."""
+    return {
+        "max_upload_mb": MAX_UPLOAD_MB,
+        "max_batch_mb": MAX_BATCH_MB,
+        "max_batch_files": MAX_BATCH_FILES,
+        "max_scan_files": MAX_SCAN_FILES,
+        "max_scan_total_mb": MAX_SCAN_TOTAL_MB,
+        "per_file_scan_mb": PER_FILE_SCAN_MB,
+        "max_findings_per_file": MAX_FINDINGS_PER_FILE,
+    }
+
+
 # ---------------------------------------------------------------------------
 # File upload + scan
 # ---------------------------------------------------------------------------
@@ -414,8 +461,8 @@ async def list_scanners():
 async def upload_file(file: UploadFile = File(...), db=Depends(get_db)):
     """Upload a source or config file and scan it with the built-in engine."""
     raw = await file.read()
-    if len(raw) > 2 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="File too large (max 2 MB)")
+    if len(raw) > MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"File too large (max {MAX_UPLOAD_MB} MB)")
     filename = file.filename or "uploaded_file"
     try:
         text = raw.decode("utf-8")
@@ -477,6 +524,90 @@ async def upload_file(file: UploadFile = File(...), db=Depends(get_db)):
         "findings_count": len(found),
         "severity_counts": counts,
         "findings": out_findings,
+        "created_at": now.isoformat(),
+    }
+
+
+@router.post("/upload/batch")
+async def upload_folder(files: list[UploadFile] = File(...), paths: str | None = Form(None), db=Depends(get_db)):
+    """Upload a folder or many files and scan them in one pass."""
+    if not files:
+        raise HTTPException(status_code=400, detail="No files were uploaded.")
+    if len(files) > MAX_BATCH_FILES:
+        raise HTTPException(status_code=413, detail=f"Too many files (max {MAX_BATCH_FILES} files per upload).")
+    labels = []
+    if paths:
+        try:
+            parsed = json.loads(paths)
+            if isinstance(parsed, list):
+                labels = [str(p) for p in parsed]
+        except (TypeError, ValueError):
+            labels = []
+
+    all_findings = []
+    total_size = 0
+    files_scanned = 0
+    files_skipped = 0
+    sbom_added = 0
+    root = ""
+    for i, f in enumerate(files):
+        raw = await f.read()
+        total_size += len(raw)
+        if total_size > MAX_BATCH_MB * 1024 * 1024:
+            raise HTTPException(status_code=413, detail=f"Upload is larger than {MAX_BATCH_MB} MB in total.")
+        if len(raw) > MAX_UPLOAD_MB * 1024 * 1024:
+            raise HTTPException(status_code=413, detail=f"File {f.filename} is larger than {MAX_UPLOAD_MB} MB.")
+        label = labels[i] if i < len(labels) and labels[i] else (f.filename or f"file_{i + 1}")
+        label = label.replace("\\", "/").lstrip("/")
+        while label.startswith("./"):
+            label = label[2:]
+        if not label:
+            label = f"file_{i + 1}"
+        if not root and "/" in label:
+            root = label.split("/")[0]
+        if not _is_scan_target(label, raw):
+            files_skipped += 1
+            continue
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            text = raw.decode("latin-1", errors="ignore")
+        all_findings.extend(scan_content(text, label))
+        sbom_added += await _ingest_sbom(db, label, text)
+        files_scanned += 1
+
+    if files_scanned == 0:
+        raise HTTPException(status_code=400, detail="No scannable files were found. Upload source or config files such as .py, .js, .json, or .yaml.")
+
+    now = datetime.utcnow()
+    if len(files) == 1:
+        target = labels[0].replace("\\", "/").split("/")[-1] if labels else (files[0].filename or "uploaded_file")
+        target_type = "file"
+    else:
+        target = f"{root}/ ({files_scanned} files)" if root else f"folder upload ({files_scanned} files)"
+        target_type = "folder"
+
+    scan_id, out = await _store_scan(db, target, target_type, all_findings, {
+        "files": files_scanned, "skipped": files_skipped, "size": total_size, "scan_types": ["file"],
+    })
+    await _audit(db, "folder_uploaded" if target_type == "folder" else "file_uploaded",
+                 detail=f"{target} ({files_scanned} files, {len(out)} findings, +{sbom_added} SBOM components)")
+
+    counts = {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}
+    for f in all_findings:
+        counts[f["severity"]] = counts.get(f["severity"], 0) + 1
+
+    return {
+        "scan_id": scan_id,
+        "filename": target,
+        "files_scanned": files_scanned,
+        "files_skipped": files_skipped,
+        "size": total_size,
+        "status": "completed",
+        "findings_count": len(out),
+        "severity_counts": counts,
+        "findings": out,
+        "sbom_added": sbom_added,
         "created_at": now.isoformat(),
     }
 
