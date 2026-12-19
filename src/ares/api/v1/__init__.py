@@ -6,8 +6,14 @@ from ares.db.database import get_db
 from ares.db import scans_table, findings_table
 from uuid import uuid4
 from datetime import datetime
+import asyncio
 import json
+import os
 import re
+import ssl
+import urllib.error
+import urllib.parse
+import urllib.request
 
 router = APIRouter()
 
@@ -171,6 +177,144 @@ def _ingest_sbom(filename: str, text: str) -> None:
         pass
 
 
+def _web_scan(target: str):
+    """Passive web check with the Python standard library. No external tools."""
+    if not re.match(r"^https?://", target or ""):
+        raise ValueError("Web scan needs a URL that starts with http:// or https://")
+    req = urllib.request.Request(target, headers={"User-Agent": "ARES-Scanner/1.0"})
+    ctx = ssl.create_default_context()
+    try:
+        resp = urllib.request.urlopen(req, timeout=8, context=ctx)
+    except urllib.error.HTTPError as e:
+        resp = e
+    except Exception as e:
+        raise ValueError(f"Could not reach {target}: {e}")
+    headers = {k.lower(): v for k, v in resp.headers.items()}
+    try:
+        body = resp.read(60000).decode("utf-8", errors="ignore")
+    except Exception:
+        body = ""
+    is_https = target.lower().startswith("https://")
+    host = (urllib.parse.urlparse(target).hostname or "").lower()
+    is_local = host in ("localhost", "127.0.0.1", "::1")
+    found = []
+
+    def add(title, sev, cwe, vtype, cvss, desc, rec, evidence):
+        found.append({
+            "title": title, "severity": sev, "cwe_id": cwe, "vulnerability_type": vtype,
+            "cvss_score": str(cvss), "description": desc, "recommendation": rec,
+            "line_number": None, "code_snippet": evidence[:200],
+            "location": f"{target} [response headers]",
+        })
+
+    if "x-content-type-options" not in headers:
+        add("Missing X-Content-Type-Options Header", "low", "CWE-693", "security_misconfig", 3.1,
+            "The response does not set X-Content-Type-Options: nosniff. Browsers may guess the MIME type.",
+            "Add X-Content-Type-Options: nosniff to all responses.", "x-content-type-options: (absent)")
+    csp = headers.get("content-security-policy")
+    if "x-frame-options" not in headers and not re.search(r"frame-ancestors", csp or ""):
+        add("Missing Clickjacking Protection", "medium", "CWE-1021", "clickjacking", 4.3,
+            "Neither X-Frame-Options nor CSP frame-ancestors is set. Another site can frame this page.",
+            "Set X-Frame-Options: DENY or CSP frame-ancestors 'none'.", "x-frame-options: (absent)")
+    if not csp:
+        add("Missing Content-Security-Policy", "medium", "CWE-693", "security_misconfig", 5.3,
+            "The response has no Content-Security-Policy. The browser has no script source limit.",
+            "Add a restrictive Content-Security-Policy.", "content-security-policy: (absent)")
+    elif "'unsafe-inline'" in csp and "script-src" in csp:
+        add("CSP Allows Inline Scripts", "medium", "CWE-79", "xss", 5.4,
+            "The CSP script-src contains 'unsafe-inline'. Injected inline scripts can run.",
+            "Remove 'unsafe-inline' from script-src and use nonces or hashes.", f"content-security-policy: {csp}")
+    if is_https and "strict-transport-security" not in headers:
+        add("Missing HSTS Header", "medium", "CWE-319", "insecure_transport", 5.9,
+            "The HTTPS response has no Strict-Transport-Security header.",
+            "Add Strict-Transport-Security: max-age=31536000; includeSubDomains.", "strict-transport-security: (absent)")
+    if target.lower().startswith("http://") and not is_local:
+        add("Cleartext HTTP Target", "low", "CWE-319", "insecure_transport", 3.1,
+            "The page is served over plain HTTP.", "Serve the site over HTTPS and redirect HTTP to HTTPS.", target)
+    for cookie in resp.headers.get_all("Set-Cookie") or []:
+        if "secure" not in cookie.lower():
+            add("Cookie Without Secure Flag", "medium", "CWE-614", "security_misconfig", 4.3,
+                "A cookie is sent without the Secure attribute.", "Add the Secure attribute to every cookie.", cookie[:200])
+        if "httponly" not in cookie.lower():
+            add("Cookie Without HttpOnly Flag", "medium", "CWE-1004", "security_misconfig", 4.3,
+                "A cookie is readable by JavaScript.", "Add the HttpOnly attribute to session cookies.", cookie[:200])
+    if (headers.get("access-control-allow-origin") or "").strip() == "*":
+        add("Wildcard CORS Policy", "medium", "CWE-942", "security_misconfig", 5.3,
+            "Access-Control-Allow-Origin is set to *. Any site can read cross-origin responses.",
+            "Allow only trusted origins.", "access-control-allow-origin: *")
+    server = headers.get("server", "")
+    if re.search(r"\d", server):
+        add("Server Version Disclosed", "low", "CWE-200", "information_disclosure", 3.7,
+            "The Server header shows a version string.", "Remove or genericize the Server header.", f"server: {server}")
+    if "x-powered-by" in headers:
+        add("X-Powered-By Header Disclosed", "low", "CWE-200", "information_disclosure", 3.1,
+            "The X-Powered-By header reveals the stack.", "Remove the X-Powered-By header.", f"x-powered-by: {headers['x-powered-by']}")
+    return found
+
+
+def _scan_path(target: str):
+    """Scan a local file or folder with the built-in rules."""
+    exts = {".py", ".js", ".ts", ".jsx", ".tsx", ".java", ".go", ".rb", ".php", ".json", ".yaml", ".yml", ".txt", ".tf", ".sh", ".html", ".toml", ".ini", ".cfg", ".env"}
+    names = {"dockerfile", ".env", "makefile"}
+    skip = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".mypy_cache", ".pytest_cache"}
+    if os.path.isfile(target):
+        files = [(target, os.path.basename(target))]
+    elif os.path.isdir(target):
+        files = []
+        for dirpath, dirnames, filenames in os.walk(target):
+            dirnames[:] = [d for d in dirnames if d not in skip]
+            for fn in filenames:
+                if len(files) >= 200:
+                    break
+                if os.path.splitext(fn)[1].lower() not in exts and fn.lower() not in names:
+                    continue
+                p = os.path.join(dirpath, fn)
+                files.append((p, os.path.relpath(p, target).replace("\\", "/")))
+    else:
+        raise ValueError(f"Path not found on the server: {target}. Use Upload file for a single file.")
+    found = []
+    total = 0
+    for p, label in files:
+        try:
+            if os.path.getsize(p) > 1024 * 1024:
+                continue
+            if total > 3 * 1024 * 1024:
+                break
+            text = open(p, encoding="utf-8", errors="ignore").read()
+        except OSError:
+            continue
+        total += len(text)
+        found.extend(scan_content(text, label))
+    return found
+
+
+async def _store_scan(db, target, target_type, found, config=None):
+    """Save a scan and its findings. Returns (scan_id, out_findings)."""
+    scan_id = str(uuid4())
+    now = datetime.utcnow()
+    await db.execute(scans_table.insert().values({
+        "id": scan_id, "target": target, "target_type": target_type, "status": "completed",
+        "created_at": now, "completed_at": now, "duration_seconds": 1,
+        "findings_count": len(found), "config": config or {},
+    }))
+    out = []
+    for f in found:
+        fid = str(uuid4())
+        row = {
+            "id": fid, "scan_id": scan_id, "vulnerability_type": f.get("vulnerability_type", "unknown"),
+            "severity": f.get("severity", "medium"), "confidence": "high", "title": f.get("title", "Finding"),
+            "description": f.get("description", ""), "recommendation": f.get("recommendation", ""),
+            "location": f.get("location"), "line_number": f.get("line_number"),
+            "code_snippet": f.get("code_snippet"),
+            "cvss_score": str(f.get("cvss_score")) if f.get("cvss_score") is not None else None,
+            "cwe_id": f.get("cwe_id"), "severity_rank": _SEVERITY_RANK.get(f.get("severity", "medium"), 3),
+        }
+        await db.execute(findings_table.insert().values(row))
+        out.append({"id": fid, **f})
+    await db.commit()
+    return scan_id, out
+
+
 # ---------------------------------------------------------------------------
 # Basic endpoints
 # ---------------------------------------------------------------------------
@@ -277,7 +421,27 @@ async def run_trivy_scan(request: dict, db=Depends(get_db)):
         _audit("trivy_scan", detail=str(request.get("target", "test")))
         return result.to_dict()
     except FileNotFoundError:
-        return {"error": "Trivy CLI is not installed. Install it from https://aquasecurity.github.io/trivy/ or use file upload.", "status": "error", "findings": []}
+        target = str(request.get("target", "."))
+        if os.path.exists(target):
+            before = len(_sboms)
+            if os.path.isfile(target):
+                try:
+                    _ingest_sbom(os.path.basename(target), open(target, encoding="utf-8", errors="ignore").read())
+                except OSError:
+                    pass
+            elif os.path.isdir(target):
+                for fn in ("requirements.txt", "package.json"):
+                    p = os.path.join(target, fn)
+                    if os.path.isfile(p):
+                        try:
+                            _ingest_sbom(fn, open(p, encoding="utf-8", errors="ignore").read())
+                        except OSError:
+                            pass
+            added = len(_sboms) - before
+            _audit("dependency_sbom_ingest", detail=f"{target} (+{added} components)")
+            return {"scanner": "builtin-sbom", "status": "completed", "findings": [], "sbom_added": added,
+                    "message": f"Trivy CLI is not installed. ARES parsed the manifest instead and added {added} components to the SBOM."}
+        return {"error": "Trivy CLI is not installed and the path was not found. Upload requirements.txt or package.json instead.", "status": "error", "findings": []}
     except Exception as e:
         return {"error": str(e), "status": "error", "findings": []}
 
@@ -296,8 +460,8 @@ async def run_zap_scan(request: dict):
 
 
 @router.post("/scan/semgrep")
-async def run_semgrep_scan(request: dict):
-    """Run a Semgrep scan."""
+async def run_semgrep_scan(request: dict, db=Depends(get_db)):
+    """Run a Semgrep scan. Falls back to the built-in rules when the CLI is missing."""
     try:
         from ares.scanners.semgrep import SemgrepScanner
         scanner = SemgrepScanner()
@@ -309,7 +473,15 @@ async def run_semgrep_scan(request: dict):
         _audit("semgrep_scan", detail=str(request.get("target", "src")))
         return result.to_dict()
     except FileNotFoundError:
-        return {"error": "Semgrep CLI is not installed. Install it from https://semgrep.dev/ or use file upload.", "status": "error", "findings": []}
+        target = str(request.get("target", "src"))
+        try:
+            found = await asyncio.to_thread(_scan_path, target)
+        except ValueError as e:
+            return {"error": str(e), "status": "error", "findings": []}
+        scan_id, out = await _store_scan(db, target, "file_path", found, request)
+        _audit("semgrep_fallback_scan", detail=f"{target} ({len(found)} findings)")
+        return {"scanner": "builtin", "status": "completed", "scan_id": scan_id, "target": target,
+                "findings": out, "message": f"Semgrep CLI is not installed. The built-in scanner found {len(found)} findings."}
     except Exception as e:
         return {"error": str(e), "status": "error", "findings": []}
 
@@ -341,63 +513,37 @@ async def list_scans_redirect(db=Depends(get_db)):
 
 @router.post("/scanner/scan")
 async def create_scan(request: dict, db=Depends(get_db)):
-    """Create a new scan and run it."""
-    scan_id = str(uuid4())
-    target = request.get("repo_url", "unknown")
-    scan_types = request.get("scan_types", ["sast"])
+    """Create a scan and run the built-in engine for the selected type."""
+    target = str(request.get("repo_url", "") or "").strip()
+    if not target:
+        raise HTTPException(status_code=400, detail="Enter a target first.")
+    scan_types = request.get("scan_types") or ["sast"]
+    stype = scan_types[0] if isinstance(scan_types, list) else str(scan_types)
 
-    findings = []
-    try:
-        from ares.scanners.zap import ZapScanner
-        scanner = ZapScanner()
-        result = scanner.scan(target=target, scan_type="baseline")
-        findings = result.findings if hasattr(result, "findings") else []
-    except Exception:
-        pass
+    found = []
+    if stype in ("dast", "web", "zap"):
+        target_type = "web"
+        try:
+            found = await asyncio.to_thread(_web_scan, target)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+    else:
+        try:
+            found = await asyncio.to_thread(_scan_path, target)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        target_type = "file" if os.path.isfile(target) else "directory"
 
-    now = datetime.utcnow()
-    scan_data = {
-        "id": scan_id,
-        "target": target,
-        "target_type": "repository",
-        "status": "completed",
-        "created_at": now,
-        "completed_at": now,
-        "duration_seconds": 10,
-        "findings_count": len(findings),
-        "config": request,
-    }
-    await db.execute(scans_table.insert().values(scan_data))
-
-    for f in findings:
-        sev = getattr(f, "severity", "medium")
-        sev_val = sev.value if hasattr(sev, "value") else sev
-        finding_data = {
-            "id": str(uuid4()),
-            "scan_id": scan_id,
-            "vulnerability_type": getattr(f, "finding_type", getattr(f, "title", "Unknown")),
-            "severity": sev_val,
-            "confidence": "medium",
-            "title": getattr(f, "title", "Unknown"),
-            "description": getattr(f, "description", ""),
-            "recommendation": getattr(f, "remediation_suggested", None),
-            "location": getattr(f, "file_path", None),
-            "cwe_id": getattr(f, "cwe_id", None),
-            "cvss_score": str(f.cvss_score) if getattr(f, "cvss_score", None) else None,
-            "severity_rank": _SEVERITY_RANK.get(sev_val, 3),
-        }
-        await db.execute(findings_table.insert().values(finding_data))
-
-    await db.commit()
-    _audit("scan_created", detail=f"{target} ({len(findings)} findings)")
-
+    scan_id, out = await _store_scan(db, target, target_type, found, request)
+    _audit("scan_created", detail=f"{target} ({len(found)} findings)")
     return {
         "scan_id": scan_id,
         "status": "completed",
         "target": target,
         "scan_types": scan_types,
-        "findings_count": len(findings),
-        "created_at": now.isoformat(),
+        "findings_count": len(found),
+        "findings": out,
+        "created_at": datetime.utcnow().isoformat(),
     }
 
 
@@ -435,7 +581,7 @@ def _finding_dict(f):
         "title": f.title,
         "vulnerability_type": f.vulnerability_type,
         "location": f.location,
-        "status": "open",
+        "status": "remediated" if (getattr(f, "verification_status", None) == "remediated") else "open",
         "cvss": float(f.cvss_score) if f.cvss_score else None,
         "description": f.description,
         "recommendation": f.recommendation,
@@ -751,7 +897,7 @@ async def get_threat_model(model_id: str):
 async def get_compliance_reports(db=Depends(get_db)):
     """Compute compliance scores from current findings."""
     result = await db.execute(select(findings_table))
-    findings = result.fetchall()
+    findings = [f for f in result.fetchall() if getattr(f, "verification_status", None) != "remediated"]
     c = sum(1 for f in findings if f.severity == "critical")
     h = sum(1 for f in findings if f.severity == "high")
     m = sum(1 for f in findings if f.severity == "medium")
@@ -811,7 +957,7 @@ async def get_risk_assessments(db=Depends(get_db)):
     weight = {"critical": 10, "high": 7, "medium": 4, "low": 2, "info": 1}
     assessments = []
     for s in scans[:12]:
-        fs = [f for f in all_findings if f.scan_id == s.id]
+        fs = [f for f in all_findings if f.scan_id == s.id and getattr(f, "verification_status", None) != "remediated"]
         score = sum(weight.get(f.severity or "medium", 4) for f in fs)
         score = min(100, score)
         level = "high" if score >= 60 else "medium" if score >= 25 else "low"

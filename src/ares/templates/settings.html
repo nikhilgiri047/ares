@@ -1,76 +1,131 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ title }}</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
-        .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
-        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; padding-bottom: 1rem; border-bottom: 1px solid #334155; }
-        .logo { font-size: 1.5rem; font-weight: bold; color: #3b82f6; }
-        .nav a { color: #94a3b8; text-decoration: none; margin-left: 1.5rem; }
-        .nav a:hover { color: #e2e8f0; }
-        .card { background: #1e293b; padding: 1.5rem; border-radius: 0.5rem; border: 1px solid #334155; margin-bottom: 1rem; }
-        .card h2 { margin-bottom: 1rem; }
-        .form-group { margin-bottom: 1rem; }
-        label { display: block; margin-bottom: 0.5rem; color: #94a3b8; }
-        input, select { width: 100%; padding: 0.5rem; background: #334155; border: 1px solid #475569; color: #e2e8f0; border-radius: 0.25rem; }
-        .btn { background: #3b82f6; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; }
-        .btn:hover { background: #2563eb; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ title }}</title>
+  <style>
+    :root { --bg:#070b14; --surface:rgba(17,24,39,.78); --surface2:rgba(26,35,50,.75); --border:rgba(148,163,184,.16); --text:#e8edf7; --muted:#8b98b3; --accent:#8b5cf6; }
+    body[data-theme="light"] { --bg:#f4f6fb; --surface:rgba(255,255,255,.85); --surface2:#eef2f8; --border:rgba(15,23,42,.12); --text:#0f172a; --muted:#5b6b85; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; transition:background .3s,color .3s; }
+    .glow { position:fixed; inset:0; z-index:-1; pointer-events:none; background:radial-gradient(600px circle at 15% 10%, rgba(139,92,246,.22), transparent 60%), radial-gradient(600px circle at 85% 20%, rgba(6,182,212,.16), transparent 60%); }
+    .container { max-width:860px; margin:0 auto; padding:32px 20px 60px; }
+    header { display:flex; justify-content:space-between; align-items:center; margin-bottom:26px; }
+    .logo { font-size:20px; font-weight:800; letter-spacing:.5px; background:linear-gradient(90deg,#a78bfa,#22d3ee); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .back { color:var(--muted); text-decoration:none; font-size:13px; border:1px solid var(--border); padding:7px 13px; border-radius:9px; background:var(--surface2); }
+    .back:hover { color:var(--text); border-color:var(--accent); }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px; margin-bottom:16px; box-shadow:0 16px 40px rgba(0,0,0,.25); }
+    .card h2 { font-size:15px; margin-bottom:4px; }
+    .hint { font-size:12px; color:var(--muted); margin-bottom:14px; line-height:1.5; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:6px; }
+    select { width:100%; background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:9px; padding:9px 12px; font-size:13px; font-family:inherit; outline:none; }
+    select:focus { border-color:var(--accent); }
+    .field { margin-bottom:14px; }
+    .btn { background:linear-gradient(135deg,#8b5cf6,#6d28d9); color:#fff; border:none; padding:9px 16px; border-radius:9px; cursor:pointer; font-size:13px; font-weight:600; font-family:inherit; }
+    .btn:hover { filter:brightness(1.1); }
+    .btn-secondary { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
+    .btn-secondary:hover { border-color:var(--accent); }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .kv { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px dashed var(--border); font-size:13px; }
+    .kv:last-child { border-bottom:none; }
+    .kv .k { color:var(--muted); }
+    .toast-wrap { position:fixed; bottom:22px; right:22px; display:flex; flex-direction:column; gap:8px; z-index:100; }
+    .toast { background:var(--surface); border:1px solid var(--border); border-left:3px solid #34d399; border-radius:10px; padding:11px 15px; font-size:12.5px; box-shadow:0 12px 32px rgba(0,0,0,.35); }
+    .toast.error { border-left-color:#ff4d6d; }
+  </style>
 </head>
-<body>
-    <div class="container">
-        <header>
-            <div class="logo">ARES - Settings</div>
-            <nav class="nav">
-                <a href="/">Dashboard</a>
-            </nav>
-        </header>
+<body data-theme="dark">
+  <div class="glow"></div>
+  <div class="container">
+    <header>
+      <div class="logo">ARES - Settings</div>
+      <a class="back" href="/">&larr; Dashboard</a>
+    </header>
 
-        <div class="card">
-            <h2>API Configuration</h2>
-            <div class="form-group">
-                <label>API Key</label>
-                <input type="password" value="sk_live_************************" readonly>
-            </div>
-            <button class="btn">Regenerate API Key</button>
-        </div>
-
-        <div class="card">
-            <h2>Database Settings</h2>
-            <div class="form-group">
-                <label>Database Path</label>
-                <input type="text" value="ares.db" readonly>
-            </div>
-        </div>
-
-        <div class="card">
-            <h2>Scan Configuration</h2>
-            <div class="form-group">
-                <label>Default Scan Types</label>
-                <select multiple>
-                    <option selected>SAST</option>
-                    <option selected>Dependency</option>
-                    <option>Container</option>
-                    <option>IaC</option>
-                    <option>Secret</option>
-                </select>
-            </div>
-            <button class="btn">Save Settings</button>
-        </div>
-
-        <div class="card">
-            <h2>Integrations</h2>
-            <div style="color: #94a3b8;">
-                <p style="margin-bottom: 0.5rem;">Jira: Not configured</p>
-                <p style="margin-bottom: 0.5rem;">Slack: Not configured</p>
-                <p style="margin-bottom: 0.5rem;">PagerDuty: Not configured</p>
-            </div>
-            <button class="btn" style="margin-top: 1rem;">Configure Integrations</button>
-        </div>
+    <div class="card">
+      <h2>Appearance</h2>
+      <div class="hint">The dashboard reads this theme on the next load.</div>
+      <div class="field">
+        <label for="theme">Theme</label>
+        <select id="theme">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </div>
+      <button class="btn" onclick="saveTheme()">Save theme</button>
     </div>
+
+    <div class="card">
+      <h2>Scan Defaults</h2>
+      <div class="hint">The New Scan dialog opens with this scan type selected.</div>
+      <div class="field">
+        <label for="default-scan-type">Default scan type</label>
+        <select id="default-scan-type">
+          <option value="dast">Web (URL)</option>
+          <option value="sast">Source (local path)</option>
+          <option value="dependency">Dependency (local path)</option>
+        </select>
+      </div>
+      <button class="btn" onclick="saveScanType()">Save scan type</button>
+    </div>
+
+    <div class="card">
+      <h2>Uploads</h2>
+      <div class="kv"><span class="k">Max file size</span><span>2 MB</span></div>
+      <div class="kv"><span class="k">Files are stored</span><span>No. ARES scans the content in memory.</span></div>
+      <div class="kv"><span class="k">Max findings per file</span><span>All rule matches</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Local Data</h2>
+      <div class="hint">These values live in this browser only. They do not touch scan data on the server.</div>
+      <div class="row">
+        <button class="btn btn-secondary" onclick="clearLocal()">Clear browser preferences</button>
+        <button class="btn btn-secondary" onclick="window.location.href='/'">Back to dashboard</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <script>
+    function toast(msg, type) {
+      const wrap = document.getElementById('toast-wrap');
+      const el = document.createElement('div');
+      el.className = 'toast' + (type === 'error' ? ' error' : '');
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(function() { el.remove(); }, 3200);
+    }
+    function saveTheme() {
+      const v = document.getElementById('theme').value;
+      localStorage.setItem('ares-theme', v);
+      applyTheme(v);
+      toast('Theme saved.');
+    }
+    function saveScanType() {
+      localStorage.setItem('ares-default-scan-type', document.getElementById('default-scan-type').value);
+      toast('Default scan type saved.');
+    }
+    function clearLocal() {
+      ['ares-theme', 'ares-sidebar', 'ares-widgets', 'ares-default-scan-type'].forEach(function(k) { localStorage.removeItem(k); });
+      document.getElementById('theme').value = 'dark';
+      document.getElementById('default-scan-type').value = 'dast';
+      applyTheme('dark');
+      toast('Browser preferences cleared.');
+    }
+    function applyTheme(v) {
+      document.body.setAttribute('data-theme', v === 'light' ? 'light' : 'dark');
+    }
+    document.addEventListener('DOMContentLoaded', function() {
+      const theme = localStorage.getItem('ares-theme') || 'dark';
+      document.body.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+      document.getElementById('theme').value = theme === 'light' ? 'light' : 'dark';
+      const scanType = localStorage.getItem('ares-default-scan-type') || 'dast';
+      const sel = document.getElementById('default-scan-type');
+      if (['dast', 'sast', 'dependency'].indexOf(scanType) >= 0) sel.value = scanType;
+    });
+  </script>
 </body>
 </html>

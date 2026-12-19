@@ -99,7 +99,7 @@ def create_app() -> FastAPI:
         generates AI-assisted code fixes, runs regression tests, verifies remediation,
         and maintains cryptographic evidence chains.
         """,
-        version="0.1.0",
+        version="1.0.0",
         docs_url="/api/docs",
         redoc_url="/api/redoc",
         openapi_url="/api/openapi.json",
@@ -125,8 +125,8 @@ def create_app() -> FastAPI:
     # CORS for development (configure properly for production)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # Configure properly for production
-        allow_credentials=True,
+        allow_origins=["*"],
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -151,7 +151,7 @@ def create_app() -> FastAPI:
             {
                 "request": request,
                 "title": "ARES - Autonomous Security Engineer",
-                "version": "0.1.0",
+                "version": "1.0.0",
             },
         )
 

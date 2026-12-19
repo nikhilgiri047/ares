@@ -391,16 +391,16 @@
   </div>
   <div class="sidebar-footer">
     <div class="trial-card">
-      <div class="trial-text">Trial period ends in 20 days</div>
-      <button class="trial-btn" onclick="showToast('Plan upgrade is handled by your account manager.', 'info')">Upgrade Plan</button>
+      <div class="trial-text" id="side-status">Loading workspace...</div>
+      <a class="trial-btn" href="/settings" style="display:block;text-align:center;text-decoration:none">Open settings</a>
     </div>
-    <div class="user-card">
-      <div class="user-avatar">NS</div>
+    <a class="user-card" href="/settings" style="text-decoration:none;color:inherit" title="Open settings">
+      <div class="user-avatar">AR</div>
       <div class="user-info">
-        <div class="user-name">Niko Satrio</div>
-        <div class="user-role">Lead Product</div>
+        <div class="user-name">Local Analyst</div>
+        <div class="user-role">Settings &amp; preferences</div>
       </div>
-    </div>
+    </a>
   </div>
 </aside>
 
@@ -421,6 +421,10 @@
         <span>Search</span>
         <span class="kbd">Ctrl K</span>
       </div>
+      <button class="btn btn-secondary btn-sm" onclick="exportReport()" title="Download JSON report">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export
+      </button>
       <button class="btn btn-secondary btn-sm" onclick="triggerUpload()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         Upload file
@@ -474,7 +478,7 @@
             </div>
             <span class="metric-badge badge-info" id="stat-total-badge">live</span>
           </div>
-          <div class="metric-sub">Across all scans and uploads</div>
+          <div class="metric-sub" id="stat-total-sub">Across all scans and uploads</div>
         </div>
         <div class="card metric-card animate-in" style="animation-delay:.06s">
           <div class="metric-header">
@@ -645,7 +649,7 @@
             <span class="scanner-badge">DAST</span>
             <div class="section-title">Web Application Scanner</div>
             <div class="muted">Checks a URL for missing security headers and browser-side weaknesses. Works out of the box.</div>
-            <div class="field" style="margin:0"><label>Target URL</label><input class="input" id="zap-target" value="http://localhost" placeholder="http://localhost"></div>
+            <div class="field" style="margin:0"><label>Target URL</label><input class="input" id="zap-target" value="http://127.0.0.1:8180" placeholder="http://127.0.0.1:8180"></div>
             <button class="btn btn-primary" onclick="runScan('zap')">Run Web Scan</button>
           </div>
           <div class="card scan-card">
@@ -679,10 +683,11 @@
           <div class="section-title">Security Findings</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <input class="input" id="finding-search" placeholder="Search title or location..." style="width:220px" oninput="renderFindings()">
-            <button class="btn btn-secondary btn-sm" onclick="filterFindings('all')">All</button>
-            <button class="btn btn-secondary btn-sm" onclick="filterFindings('critical')">Critical</button>
-            <button class="btn btn-secondary btn-sm" onclick="filterFindings('high')">High</button>
-            <button class="btn btn-secondary btn-sm" onclick="filterFindings('open')">Open</button>
+            <button class="btn btn-secondary btn-sm filter-btn" data-filter="all" onclick="filterFindings('all')">All</button>
+            <button class="btn btn-secondary btn-sm filter-btn" data-filter="critical" onclick="filterFindings('critical')">Critical</button>
+            <button class="btn btn-secondary btn-sm filter-btn" data-filter="high" onclick="filterFindings('high')">High</button>
+            <button class="btn btn-secondary btn-sm filter-btn" data-filter="medium" onclick="filterFindings('medium')">Medium</button>
+            <button class="btn btn-secondary btn-sm filter-btn" data-filter="open" onclick="filterFindings('open')">Open</button>
           </div>
         </div>
         <div class="table-container">
@@ -1005,9 +1010,9 @@ function showUploadResult(data) {
   const counts = data.severity_counts || {};
   let rows = '';
   (data.findings || []).slice(0, 40).forEach(function(f) {
-    rows += '<div class="kv"><div><span class="risk-badge badge-' + esc(f.severity) + '">' + esc(f.severity) + '</span> ' +
+    rows += '<div class="kv" style="cursor:pointer" onclick="closeModal(); viewFinding(\'' + esc(f.id) + '\')" title="Open finding"><div><span class="risk-badge badge-' + esc(f.severity) + '">' + esc(f.severity) + '</span> ' +
       '<strong style="margin-left:6px">' + esc(f.title) + '</strong></div>' +
-      '<div class="muted">line ' + esc(f.line_number) + '</div></div>';
+      '<div class="muted">' + (f.line_number ? 'line ' + esc(f.line_number) : 'header') + ' &rarr;</div></div>';
   });
   if (!rows) rows = '<div class="empty-state">No issues found in this file. Good job!</div>';
   const html = '<div class="muted" style="margin-bottom:10px">Scan ID <span class="mono">' + esc(data.scan_id.substring(0, 8)) + '</span> &middot; ' + esc(data.filename) + ' &middot; ' + esc(data.size) + ' bytes</div>' +
@@ -1027,23 +1032,28 @@ function showUploadResult(data) {
 
 // ---------------- New Scan modal ----------------
 function openNewScanModal() {
-  const html = '<div class="field"><label>Target URL or repository</label>' +
-    '<input class="input" id="new-scan-target" placeholder="https://github.com/owner/repo or http://localhost"></div>' +
+  const html = '<div class="field"><label>Target URL or local path</label>' +
+    '<input class="input" id="new-scan-target" placeholder="http://127.0.0.1:8180 or ./src"></div>' +
     '<div class="field"><label>Scan type</label><select class="select" id="new-scan-type">' +
-    '<option value="dast">Web (ZAP)</option><option value="sast">Source (SAST)</option><option value="dependency">Dependency (SCA)</option></select></div>' +
+    '<option value="dast">Web (URL)</option><option value="sast">Source (local path)</option><option value="dependency">Dependency (local path)</option></select></div>' +
     '<div style="display:flex;gap:8px;justify-content:flex-end">' +
     '<button class="btn btn-secondary" onclick="closeModal()">Cancel</button>' +
     '<button class="btn btn-primary" onclick="submitNewScan()">Start Scan</button></div>';
   openModal('New Scan', html, 480);
+  const savedType = localStorage.getItem('ares-default-scan-type') || 'dast';
+  const sel = document.getElementById('new-scan-type');
+  if (sel) sel.value = savedType;
 }
 
 async function submitNewScan() {
   const target = document.getElementById('new-scan-target').value.trim();
   if (!target) { showToast('Enter a target first.', 'error'); return; }
+  const typeEl = document.getElementById('new-scan-type');
+  const scanType = typeEl ? typeEl.value : 'dast';
   closeModal();
   showToast('Creating scan for ' + target + '...', 'info');
   try {
-    const data = await post('/scanner/scan', { repo_url: target, scan_types: ['sast'] });
+    const data = await post('/scanner/scan', { repo_url: target, scan_types: [scanType] });
     showToast('Scan complete: ' + data.findings_count + ' findings', 'success');
     refreshAll();
     openScanModal(data.scan_id);
@@ -1075,8 +1085,10 @@ async function runScan(type) {
       if (data && data.error) {
         showToast(data.error, 'error');
       } else {
-        showToast('Source scan complete: ' + ((data.findings || []).length) + ' findings', 'success');
+        const n = (data.findings || []).length;
+        showToast(data.message || ('Source scan complete: ' + n + ' findings'), 'success');
         refreshAll();
+        if (data.scan_id) openScanModal(data.scan_id);
       }
     } catch (e) { showToast('Scan failed: ' + e.message, 'error'); }
     return;
@@ -1089,7 +1101,7 @@ async function runScan(type) {
       if (data && data.error) {
         showToast(data.error, 'error');
       } else {
-        showToast('Dependency scan complete: ' + ((data.findings || []).length) + ' findings', 'success');
+        showToast(data.message || ('Dependency scan complete: ' + ((data.findings || []).length) + ' findings'), 'success');
         refreshAll();
       }
     } catch (e) { showToast('Scan failed: ' + e.message, 'error'); }
@@ -1115,23 +1127,35 @@ async function loadDashboard() {
 
     const counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
     findings.forEach(function(f) { if (counts[f.severity] !== undefined) counts[f.severity]++; });
+    const openCounts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+    let openTotal = 0;
+    findings.forEach(function(f) {
+      if (f.verification_status === 'remediated') return;
+      openTotal++;
+      if (openCounts[f.severity] !== undefined) openCounts[f.severity]++;
+    });
     const total = findings.length;
     animateCounter('stat-total', total);
-    animateCounter('stat-critical', counts.critical);
+    animateCounter('stat-critical', openCounts.critical);
     animateCounter('stat-scans', scans.length);
-    const score = computeScore(counts);
+    const score = computeScore(openCounts);
     animateCounter('stat-score', score);
 
-    document.getElementById('stat-critical-sub').textContent = counts.critical > 0
-      ? counts.critical + ' critical issue' + (counts.critical > 1 ? 's' : '') + ' need action'
-      : 'No critical issues yet';
+    const totalSub = document.getElementById('stat-total-sub');
+    if (totalSub) totalSub.textContent = openTotal + ' open, ' + (total - openTotal) + ' remediated';
+    const sideStatus = document.getElementById('side-status');
+    if (sideStatus) sideStatus.textContent = scans.length + ' scan' + (scans.length === 1 ? '' : 's') + ' · ' + openTotal + ' open finding' + (openTotal === 1 ? '' : 's');
+
+    document.getElementById('stat-critical-sub').textContent = openCounts.critical > 0
+      ? openCounts.critical + ' critical issue' + (openCounts.critical > 1 ? 's' : '') + ' need action'
+      : 'No open critical issues';
     const scoreBadge = document.getElementById('stat-score-badge');
     scoreBadge.textContent = score >= 85 ? 'good' : score >= 60 ? 'warning' : 'at risk';
     scoreBadge.className = 'metric-badge ' + (score >= 85 ? 'badge-success' : score >= 60 ? 'badge-warning' : 'badge-danger');
 
     renderDonut(counts);
     renderTrend();
-    renderGauge(score, counts);
+    renderGauge(score, openCounts);
 
     const tbody = document.getElementById('risk-tbody');
     if (risks.length === 0) {
@@ -1263,7 +1287,7 @@ async function loadFindings() {
   try {
     const data = await api('/findings');
     state.findings = (data && data.findings) || [];
-    renderFindings();
+    filterFindings(state.filter);
   } catch (e) {
     showToast('Failed to load findings: ' + e.message, 'error');
   }
@@ -1271,6 +1295,11 @@ async function loadFindings() {
 
 function filterFindings(filter) {
   state.filter = filter;
+  document.querySelectorAll('.filter-btn').forEach(function(el) {
+    const on = el.getAttribute('data-filter') === filter;
+    el.classList.toggle('btn-primary', on);
+    el.classList.toggle('btn-secondary', !on);
+  });
   renderFindings();
 }
 
@@ -1875,11 +1904,30 @@ function openCommandPalette() {
   const html = '<div class="field"><input class="input" id="palette-input" placeholder="Jump to a view, run an action, or search findings..." oninput="renderPalette()"></div>' +
     '<div id="palette-list" style="max-height:340px;overflow-y:auto"></div>';
   window.__paletteItems = items;
+  window.__paletteSel = 0;
   openModal('Command Palette', html, 520);
   renderPalette();
   setTimeout(function() {
     const inp = document.getElementById('palette-input');
-    if (inp) inp.focus();
+    if (!inp) return;
+    inp.focus();
+    inp.addEventListener('keydown', function(e) {
+      const els = document.querySelectorAll('#palette-list .palette-item');
+      if (!els.length) return;
+      let cur = parseInt(window.__paletteSel || '0', 10);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        cur = e.key === 'ArrowDown' ? cur + 1 : cur - 1;
+        cur = (cur + els.length) % els.length;
+        window.__paletteSel = cur;
+        els.forEach(function(el, i) { el.classList.toggle('sel', i === cur); });
+        els[cur].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const target = els[cur] || els[0];
+        if (target) target.click();
+      }
+    });
   }, 30);
 }
 
@@ -1901,6 +1949,34 @@ function renderPalette() {
     return '<div class="palette-item" onclick="closeModal(); ' + it.action + '">' +
       '<span>' + esc(it.label) + '</span><span class="palette-tag">' + esc(it.tag) + '</span></div>';
   }).join('');
+}
+
+// ---------------- Export ----------------
+async function exportReport() {
+  try {
+    const results = await Promise.all([api('/findings'), api('/scans'), api('/risk-assessments'), api('/compliance'), api('/sboms')]);
+    const report = {
+      project: 'ARES',
+      generated_at: new Date().toISOString(),
+      scans: (results[1] && results[1].scans) || [],
+      findings: (results[0] && results[0].findings) || [],
+      risk_assessments: (results[2] && results[2].assessments) || [],
+      compliance: (results[3] && results[3].reports) || [],
+      sbom: (results[4] && results[4].sboms) || []
+    };
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'ares-report-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+    showToast('Report downloaded (' + report.findings.length + ' findings).', 'success');
+  } catch (e) {
+    showToast('Export failed: ' + e.message, 'error');
+  }
 }
 
 // ---------------- Refresh all ----------------
