@@ -24,4 +24,8 @@ jobs:
           python -m pip install --upgrade fastapi
 
       - name: Run tests
-        run: python -m pytest -q
+        run: |
+          python -m pytest -q
+          python -c "import sqlalchemy; print('sqlalchemy ok')"
+          python -c "import pydantic; print('pydantic ok')"
+          python -c "import httpx; print('httpx ok')"
