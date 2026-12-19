@@ -593,6 +593,7 @@
       <div class="card animate-in">
         <div class="card-title" style="font-size: 16px; margin-bottom: 16px;">AI Remediation</div>
         <p style="color: var(--text-muted); margin-bottom: 16px;">AI-generated code fixes with explanations and confidence scores.</p>
+        <button class="btn btn-primary" style="margin-bottom: 16px;" onclick="generateRemediation()">Generate Remediation</button>
         <div id="remediation-content">
           <div class="shimmer" style="height: 200px; border-radius: 8px;"></div>
         </div>
@@ -1097,6 +1098,13 @@ async function loadAttackGraph() {
   }
 }
 
+function generateRemediation() {
+  fetchAPI('/remediations/test/generate', 'POST', {}).then(() => {
+    showToast('Remediation generated', 'success');
+    loadRemediation();
+  });
+}
+
 // Load remediation
 async function loadRemediation() {
   const content = document.getElementById('remediation-content');
@@ -1280,11 +1288,35 @@ async function fetchAPI(endpoint, method, body) {
 // Actions
 function runScan(type) {
   showToast('Starting ' + type.toUpperCase() + ' scan...', 'success');
-  // In production, this would call the API
+  const endpoints = {
+    'zap': '/scan/zap',
+    'semgrep': '/scan/semgrep',
+    'trivy': '/scan/trivy',
+    'iac': '/scan/trivy'
+  };
+  const ep = endpoints[type] || '/scan/zap';
+  const body = type === 'zap' ? {target: 'http://localhost', scan_type: 'baseline'} :
+               type === 'semgrep' ? {target: 'src', scan_mode: 'full'} :
+               type === 'trivy' ? {target: 'test', target_type: 'dependency', mode: 'dependency'} :
+               {target: 'test', target_type: 'dependency', mode: 'dependency'};
+  fetchAPI(ep, 'POST', body).then(() => {
+    showToast(type.toUpperCase() + ' scan completed', 'success');
+    loadScans();
+    loadFindings();
+  });
 }
 
 function createScan() {
-  showToast('Scan creation dialog would open here', 'success');
+  const repoUrl = prompt('Enter repository URL to scan:');
+  if (!repoUrl) return;
+  showToast('Creating scan for ' + repoUrl + '...', 'success');
+  fetchAPI('/scanner/scan', 'POST', {repo_url: repoUrl, scan_types: ['sast', 'dependency']}).then((data) => {
+    if (data && data.scan_id) {
+      showToast('Scan created: ' + data.findings_count + ' findings', 'success');
+      loadScans();
+      loadFindings();
+    }
+  });
 }
 
 function viewAsset(id) {
@@ -1292,15 +1324,47 @@ function viewAsset(id) {
 }
 
 function viewFinding(id) {
-  showToast('Viewing finding: ' + id, 'success');
+  fetchAPI('/findings').then((data) => {
+    if (data && data.findings) {
+      const f = data.findings.find(x => x.id === id);
+      if (f) {
+        showToast('Finding: ' + f.title + ' (' + f.severity + ')', 'info');
+      }
+    }
+  });
 }
 
 function viewScan(id) {
-  showToast('Viewing scan: ' + id, 'success');
+  fetchAPI('/scanner/scan/' + id).then((data) => {
+    if (data) {
+      showToast('Scan ' + id.substring(0,8) + ': ' + data.status + ' (' + data.findings_count + ' findings)', 'info');
+    }
+  });
 }
 
 function filterFindings(filter) {
-  showToast('Filtering findings by: ' + filter, 'success');
+  fetchAPI('/findings').then((data) => {
+    if (data && data.findings) {
+      const tbody = document.getElementById('findings-tbody');
+      let filtered = data.findings;
+      if (filter !== 'all') {
+        filtered = data.findings.filter(f => f.severity === filter);
+      }
+      let html = '';
+      filtered.forEach((f) => {
+        const sevClass = f.severity === 'critical' ? 'badge-danger' : f.severity === 'high' ? 'badge-warning' : 'badge-info';
+        html += '<tr>' +
+          '<td><span class="risk-badge ' + sevClass + '">' + f.severity + '</span></td>' +
+          '<td style="font-weight: 500;">' + f.title + '</td>' +
+          '<td style="font-size: 12px; color: var(--text-muted);">' + (f.location || 'N/A') + '</td>' +
+          '<td>' + f.status + '</td>' +
+          '<td>' + (f.cvss || 'N/A') + '</td>' +
+          '<td><button class="btn btn-secondary" style="font-size: 11px; padding: 4px 8px;" onclick="viewFinding(\'\' + f.id + \'\')">View</button></td>' +
+        '</tr>';
+      });
+      tbody.innerHTML = html || '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">No findings match filter.</td></tr>';
+    }
+  });
 }
 
 function setTimeRange(range) {
