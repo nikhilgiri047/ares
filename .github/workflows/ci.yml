@@ -21,7 +21,7 @@ jobs:
       - name: Install package and dev tools
         run: |
           python -m pip install -e ".[dev]"
-          python -m pip install --upgrade fastapi sqlalchemy pydantic httpx starlette python-multipart
+          python -m pip install --upgrade fastapi sqlalchemy[asyncio] pydantic httpx starlette python-multipart greenlet
 
       - name: Verify install
         run: python -c "import src.ares; print('ares import ok (ID 101 in ares)');"
