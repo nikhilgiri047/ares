@@ -43,6 +43,48 @@
 
 ---
 
+## What you'll get
+
+- **A single dashboard** that shows your security posture in real time
+- **Findings from six scanner types** (DAST, SAST, SCA, IaC, container, secrets) in one place
+- **Root cause analysis** with attack graphs and critical path identification
+- **AI-generated fixes** with confidence scores and plain-language explanations
+- **Regression verification** that proves fixes work and do not break anything
+- **Cryptographic evidence chains** that prove the entire process for auditors
+- **Compliance reports** for SOC 2, PCI-DSS, HIPAA, and ISO 27001
+- **A REST API and Python SDK** for custom integrations and automation
+
+---
+
+## Table of contents
+
+- [Why ARES?](#why-ares)
+- [Who it's for](#who-its-for)
+- [The 5 autonomous stages](#the-5-autonomous-stages)
+- [Key features](#key-features)
+- [Quick start](#quick-start)
+- [Example output](#example-output)
+- [Architecture](#architecture)
+- [API reference](#api-reference)
+- [Dashboard](#dashboard)
+- [Use cases](#use-cases)
+- [Performance benchmarks](#performance-benchmarks)
+- [Security model](#security-model)
+- [Limitations](#limitations)
+- [Comparison with other tools](#comparison-with-other-tools)
+- [Documentation](#documentation)
+- [FAQ](#faq)
+- [Troubleshooting](#troubleshooting)
+- [Glossary](#glossary)
+- [Getting help](#getting-help)
+- [Contributing](#contributing)
+- [License](#license)
+- [Roadmap](#roadmap)
+- [Star this repo](#star-this-repo)
+- [Star history](#star-history)
+
+---
+
 ## Why ARES?
 
 Traditional security tools operate in silos. Each one finds a piece of the puzzle, but none connect the dots.
@@ -368,7 +410,7 @@ Duration: 4m 32s
 
 ---
 
-## The 5 autonomous stages
+## The 5 autonomous stages in detail
 
 ### 1. Discovery — "Find everything"
 
